@@ -9,10 +9,10 @@ This project's notes, decisions, and rules live in my Obsidian vault. Read these
 Inside this repo, the vault's folder and naming rules don't apply, but its safety rules and my preferences do. Record decisions in `C:/ObsidianVault/10-Projects/Apps/Penny-Pig/Penny-Pig-Log.md`.
 
 ## Repo specifics
-- Language / framework: React + TypeScript + Vite. Installable PWA (hand-written `sw.js`). Not scaffolded yet.
+- Language / framework: React + TypeScript + Vite. Installable PWA (hand-written `sw.js`). Live at https://marloche.github.io/Penny-Pig/
 - Install: `npm install`
 - Run: `npm run dev` (no service worker in dev); `npm run build && npm run preview` for the real thing
-- Test: `npm test` (Vitest; money math and parsers in `src/logic/` are pure and unit-tested)
+- Test: `npm test` (Vitest; money math and parsers in `src/logic/` are pure and unit-tested). Offline only works with the service worker, which the Claude browser pane blocks, so test it on the iPhone.
 - Lint / format: none yet; `tsc --noEmit` runs as part of `npm run build`
 - Release / deploy: push to `main` triggers a GitHub Pages workflow (always needs my OK)
 
