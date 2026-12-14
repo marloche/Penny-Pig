@@ -1,0 +1,193 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { todayISO } from '../logic/dates';
+import type { Data, ISODate } from '../logic/types';
+import { askToKeepStorage, store, useData, type Change } from '../storage/store';
+import { Icon } from './bits';
+import { chime, clink, confetti } from './effects';
+import { Activity } from './Activity';
+import { Bills } from './Bills';
+import { Budgets } from './Budgets';
+import { Home } from './Home';
+import { Jars } from './Jars';
+import { Settings } from './Settings';
+import { Setup } from './Setup';
+import { Sheets, type SheetState } from './Sheets';
+
+export type Tab = 'home' | 'activity' | 'budgets' | 'jars' | 'bills';
+export type View = Tab | 'settings';
+
+interface Toast {
+  id: number;
+  text: string;
+  undo?: Change;
+}
+
+export interface Ctx {
+  data: Data;
+  today: ISODate;
+  /** Applies a change. With a message, shows a toast whose Undo reverses exactly this change. */
+  commit: (change: Change, message?: string) => void;
+  say: (message: string) => void;
+  open: (sheet: SheetState) => void;
+  close: () => void;
+  go: (view: View) => void;
+  /** Confetti (still when reduce motion is on) plus a sound if sounds are on. */
+  celebrate: (kind?: 'coin' | 'big') => void;
+  reduceMotion: boolean;
+}
+
+const AppCtx = createContext<Ctx>(null!);
+export const useApp = () => useContext(AppCtx);
+
+const TABS: [Tab, string, string][] = [
+  ['home', 'home', 'Home'],
+  ['activity', 'list', 'Activity'],
+  ['budgets', 'bars', 'Budgets'],
+  ['jars', 'jar', 'Jars'],
+  ['bills', 'bill', 'Bills'],
+];
+
+function useToday() {
+  const [today, setToday] = useState(todayISO);
+  useEffect(() => {
+    const check = () => setToday(todayISO());
+    const timer = setInterval(check, 60_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
+  return today;
+}
+
+function useMedia(query: string) {
+  const [match, setMatch] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const on = () => setMatch(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, [query]);
+  return match;
+}
+
+export function App() {
+  const data = useData();
+  const today = useToday();
+  const systemDark = useMedia('(prefers-color-scheme: dark)');
+  const systemReduce = useMedia('(prefers-reduced-motion: reduce)');
+  const [view, setView] = useState<View>('home');
+  const [sheet, setSheet] = useState<SheetState>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const asked = useRef(false);
+
+  const mode = data.settings.mode === 'system' ? (systemDark ? 'dark' : 'light') : data.settings.mode;
+  const reduceMotion = data.settings.reduce_motion ?? systemReduce;
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.mode = mode;
+    root.classList.toggle('reduce', reduceMotion);
+    for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.setAttribute('content', mode === 'dark' ? '#221a3a' : '#bdeedd');
+  }, [mode, reduceMotion]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast((t) => (t?.id === toast.id ? null : t)), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const commit = useCallback((change: Change, message?: string) => {
+    const undo = store.apply(change);
+    if (message) setToast({ id: Date.now(), text: message, undo });
+    if (!asked.current) {
+      asked.current = true;
+      void askToKeepStorage();
+    }
+  }, []);
+  const say = useCallback((text: string) => setToast({ id: Date.now(), text }), []);
+  const celebrate = useCallback(
+    (kind: 'coin' | 'big' = 'coin') => {
+      confetti({ still: reduceMotion });
+      if (store.data.settings.sounds) (kind === 'big' ? chime : clink)();
+    },
+    [reduceMotion],
+  );
+  const go = useCallback((v: View) => {
+    setView(v);
+    window.scrollTo(0, 0);
+  }, []);
+
+  const ctx = useMemo<Ctx>(
+    () => ({ data, today, commit, say, open: setSheet, close: () => setSheet(null), go, celebrate, reduceMotion }),
+    [data, today, commit, say, go, celebrate, reduceMotion],
+  );
+
+  // Ctrl/Cmd+K anywhere, or "n" when not typing, opens Quick add.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSheet({ kind: 'quick' });
+      } else if (e.key === 'n' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !sheet) {
+        e.preventDefault();
+        setSheet({ kind: 'quick' });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sheet]);
+
+  if (!data.settings.setup_done) {
+    return (
+      <AppCtx.Provider value={ctx}>
+        <Setup />
+      </AppCtx.Provider>
+    );
+  }
+
+  const Screen = { home: Home, activity: Activity, budgets: Budgets, jars: Jars, bills: Bills, settings: Settings }[view];
+  return (
+    <AppCtx.Provider value={ctx}>
+      <main className="main">
+        <Screen />
+      </main>
+      {view !== 'settings' && (
+        <button type="button" className="fab" aria-label="Quick add (Ctrl+K)" onClick={() => setSheet({ kind: 'quick' })}>
+          <Icon name="plus" size={30} />
+        </button>
+      )}
+      <nav className="tabs" aria-label="Sections">
+        {TABS.map(([t, icon, label]) => (
+          <button type="button" key={t} className="tab" aria-current={view === t ? 'page' : undefined} onClick={() => go(t)}>
+            <span className="ti">
+              <Icon name={icon} size={22} />
+            </span>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {toast && (
+        <div className="toast" role="status" key={toast.id}>
+          <span className="t">{toast.text}</span>
+          {toast.undo && (
+            <button
+              type="button"
+              className="undo"
+              onClick={() => {
+                store.apply(toast.undo!);
+                setToast({ id: Date.now(), text: 'Undone' });
+              }}
+            >
+              Undo
+            </button>
+          )}
+          <span className="timer" />
+        </div>
+      )}
+      <Sheets sheet={sheet} />
+      {store.error && view !== 'settings' && <div className="sr" role="alert">{store.error}</div>}
+    </AppCtx.Provider>
+  );
+}
