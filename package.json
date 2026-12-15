@@ -8,7 +8,8 @@
     "build": "node scripts/make-icons.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "check-tips": "node scripts/check-tax-tips.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

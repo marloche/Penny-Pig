@@ -102,6 +102,8 @@ export interface Settings {
   demo: boolean;
   last_backup_at: number | null;
   featured_jar_id: string | null;
+  /** Show the tax tip of the day card on Home. */
+  show_tip: boolean;
 }
 
 export interface Tables {
@@ -128,6 +130,7 @@ export const DEFAULT_SETTINGS: Settings = {
   demo: false,
   last_backup_at: null,
   featured_jar_id: null,
+  show_tip: true,
 };
 
 export const emptyData = (): Data => ({

@@ -6,6 +6,7 @@ import { jarPercent, jarSaved } from '../logic/jars';
 import { formatMoney } from '../logic/money';
 import { useApp } from './App';
 import { CatIcon, Gauge, Icon, JarArt, Money, Penny, type Mood } from './bits';
+import { TipOfDay } from './Tips';
 
 const MOOD: Record<Status, Mood> = { thriving: 'happy', on_track: 'smile', caution: 'worried', setup: 'calm' };
 const STATUS_TEXT: Record<Exclude<Status, 'setup'>, string> = { thriving: 'Thriving', on_track: 'On track', caution: 'Careful' };
@@ -146,6 +147,8 @@ export function Home() {
           </div>
         )}
       </section>
+
+      {data.settings.show_tip && <TipOfDay />}
     </>
   );
 }

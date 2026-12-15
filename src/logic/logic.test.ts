@@ -3,13 +3,14 @@ import { accountBalance } from './accounts';
 import { makeBackup, parseBackup } from './backup';
 import { nextDue, dueRestOfMonth, markPaid, paidThisMonth } from './bills';
 import { budgetRows, overBudget, safeToSpend } from './budget';
-import { addMonths, daysLeftInMonth, daysLeftInWeek, diffDays, fmtDay, isISODate, relDays } from './dates';
+import { addDays, addMonths, daysLeftInMonth, daysLeftInWeek, diffDays, fmtDay, isISODate, relDays } from './dates';
 import { makeCategories } from './defaults';
 import { buildDemo } from './demo';
 import { crossedMilestones, jarPercent, jarSaved, reachedMilestones } from './jars';
 import { learnRule, merchantKey, suggestCategory } from './merchants';
 import { formatMoney, parseMoney, toInput } from './money';
 import { parseQuickAdd, tidyName } from './quickAdd';
+import { TAX_TIPS, TIP_CATS, TIP_ROTATION, tipOfDay } from './taxTips';
 import { SOLO, type Bill, type Category, type Tx } from './types';
 
 let n = 0;
@@ -256,6 +257,11 @@ describe('backup', () => {
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(parsed.data).toEqual(demo);
   });
+  it('keeps the tip-of-the-day choice', () => {
+    const off = { ...demo, settings: { ...demo.settings, show_tip: false } };
+    const parsed = parseBackup(JSON.stringify(makeBackup(off, new Date(0))));
+    expect(parsed.ok && parsed.data.settings.show_tip).toBe(false);
+  });
   it('rejects money that is not whole cents', () => {
     const bad = makeBackup(demo, new Date(0));
     bad.data.transactions[0] = { ...bad.data.transactions[0], amount_cents: 5.5 };
@@ -277,5 +283,33 @@ describe('demo data', () => {
     expect(all.every((r) => !('amount_cents' in r) || Number.isSafeInteger((r as { amount_cents: number }).amount_cents))).toBe(true);
     expect(jarPercent(jarSaved(d.jars[0].id, d.transactions), d.jars[0].goal_cents)).toBe(75);
     expect(safeToSpend(d.categories, d.transactions, '2026-12-14').status).not.toBe('setup');
+  });
+});
+
+describe('tax tips', () => {
+  it('have unique ids, known topics, and every topic has tips', () => {
+    expect(new Set(TAX_TIPS.map((t) => t.id)).size).toBe(TAX_TIPS.length);
+    const cats = TIP_CATS.map((c) => c.id);
+    expect(TAX_TIPS.every((t) => cats.includes(t.cat))).toBe(true);
+    expect(cats.every((c) => TAX_TIPS.some((t) => t.cat === c))).toBe(true);
+  });
+  it('each cite an IRS page with wording to check, and stay short', () => {
+    for (const t of TAX_TIPS) {
+      expect(t.url, t.id).toMatch(/^https:\/\/www\.irs\.gov\//);
+      expect(t.proof.length, t.id).toBeGreaterThan(0);
+      expect(t.title.length, t.id).toBeLessThanOrEqual(40);
+      expect(t.body.length, t.id).toBeLessThanOrEqual(210);
+    }
+  });
+  it('rotate one a day: same tip all day, every tip once per cycle', () => {
+    const n = TAX_TIPS.length;
+    expect(TIP_ROTATION).toHaveLength(n);
+    expect(new Set(TIP_ROTATION).size).toBe(n);
+    expect(tipOfDay('2026-12-15')).toBe(tipOfDay('2026-12-15'));
+    expect(tipOfDay('2026-12-15')).not.toBe(tipOfDay('2026-12-16'));
+    const start = '2026-12-15';
+    const seen = new Set(Array.from({ length: n }, (_, i) => tipOfDay(addDays(start, i)).id));
+    expect(seen.size).toBe(n);
+    expect(tipOfDay(addDays(start, n))).toBe(tipOfDay(start));
   });
 });

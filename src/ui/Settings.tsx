@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { accountBalance, liveAccounts } from '../logic/accounts';
 import { backupFileName, makeBackup, parseBackup } from '../logic/backup';
 import { buildDemo } from '../logic/demo';
+import { TAX_TIPS } from '../logic/taxTips';
 import { emptyData, type Settings as S } from '../logic/types';
 import { newId, store } from '../storage/store';
 import { useApp } from './App';
@@ -16,6 +17,8 @@ export function Settings() {
     navigator.storage?.persisted?.().then(setKept, () => setKept(false));
   }, []);
   const set = (patch: Partial<S>) => commit({ settings: patch });
+  /** Look-and-feel choices that survive loading or clearing demo data. */
+  const keptPrefs: Partial<S> = { mode: s.mode, reduce_motion: s.reduce_motion, sounds: s.sounds, show_tip: s.show_tip };
 
   const exportBackup = async () => {
     const text = JSON.stringify(makeBackup(data, new Date()), null, 1);
@@ -51,12 +54,12 @@ export function Settings() {
   const loadDemo = () => {
     if (data.transactions.length && !confirm('Demo data replaces everything you have entered. Continue?')) return;
     const demo = buildDemo(today, newId, Date.now());
-    store.replace({ ...demo, settings: { ...demo.settings, mode: s.mode, reduce_motion: s.reduce_motion, sounds: s.sounds } });
+    store.replace({ ...demo, settings: { ...demo.settings, ...keptPrefs } });
     go('home');
   };
 
   const clearDemo = () => {
-    store.replace({ ...emptyData(), settings: { ...emptyData().settings, mode: s.mode, reduce_motion: s.reduce_motion, sounds: s.sounds } });
+    store.replace({ ...emptyData(), settings: { ...emptyData().settings, ...keptPrefs } });
   };
 
   const eraseAll = () => {
@@ -95,6 +98,20 @@ export function Settings() {
         <div className="srow">
           <span>Sounds</span>
           <Toggle on={s.sounds} onChange={(sounds) => set({ sounds })} label="Sounds" />
+        </div>
+      </section>
+
+      <section className="card">
+        <h3>Tax tips</h3>
+        <button type="button" className="srow" onClick={() => go('tips')}>
+          <span>Read all {TAX_TIPS.length} tips</span>
+          <span className="muted" aria-hidden="true">
+            ›
+          </span>
+        </button>
+        <div className="srow">
+          <span>Tip of the day on Home</span>
+          <Toggle on={s.show_tip} onChange={(show_tip) => set({ show_tip })} label="Tip of the day on Home" />
         </div>
       </section>
 

@@ -12,9 +12,11 @@ import { Jars } from './Jars';
 import { Settings } from './Settings';
 import { Setup } from './Setup';
 import { Sheets, type SheetState } from './Sheets';
+import { Tips } from './Tips';
 
 export type Tab = 'home' | 'activity' | 'budgets' | 'jars' | 'bills';
-export type View = Tab | 'settings';
+/** Settings and Tips are screens without a tab. */
+export type View = Tab | 'settings' | 'tips';
 
 interface Toast {
   id: number;
@@ -31,6 +33,8 @@ export interface Ctx {
   open: (sheet: SheetState) => void;
   close: () => void;
   go: (view: View) => void;
+  /** The view shown before this one, for Back buttons. */
+  from: View;
   /** Confetti (still when reduce motion is on) plus a sound if sounds are on. */
   celebrate: (kind?: 'coin' | 'big') => void;
   reduceMotion: boolean;
@@ -77,7 +81,8 @@ export function App() {
   const today = useToday();
   const systemDark = useMedia('(prefers-color-scheme: dark)');
   const systemReduce = useMedia('(prefers-reduced-motion: reduce)');
-  const [view, setView] = useState<View>('home');
+  const [nav, setNav] = useState<{ view: View; from: View }>({ view: 'home', from: 'home' });
+  const view = nav.view;
   const [sheet, setSheet] = useState<SheetState>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const asked = useRef(false);
@@ -114,13 +119,13 @@ export function App() {
     [reduceMotion],
   );
   const go = useCallback((v: View) => {
-    setView(v);
+    setNav((n) => ({ view: v, from: n.view }));
     window.scrollTo(0, 0);
   }, []);
 
   const ctx = useMemo<Ctx>(
-    () => ({ data, today, commit, say, open: setSheet, close: () => setSheet(null), go, celebrate, reduceMotion }),
-    [data, today, commit, say, go, celebrate, reduceMotion],
+    () => ({ data, today, commit, say, open: setSheet, close: () => setSheet(null), go, from: nav.from, celebrate, reduceMotion }),
+    [data, today, commit, say, go, nav.from, celebrate, reduceMotion],
   );
 
   // Ctrl/Cmd+K anywhere, or "n" when not typing, opens Quick add.
@@ -147,13 +152,13 @@ export function App() {
     );
   }
 
-  const Screen = { home: Home, activity: Activity, budgets: Budgets, jars: Jars, bills: Bills, settings: Settings }[view];
+  const Screen = { home: Home, activity: Activity, budgets: Budgets, jars: Jars, bills: Bills, settings: Settings, tips: Tips }[view];
   return (
     <AppCtx.Provider value={ctx}>
       <main className="main">
         <Screen />
       </main>
-      {view !== 'settings' && (
+      {view !== 'settings' && view !== 'tips' && (
         <button type="button" className="fab" aria-label="Quick add (Ctrl+K)" onClick={() => setSheet({ kind: 'quick' })}>
           <Icon name="plus" size={30} />
         </button>

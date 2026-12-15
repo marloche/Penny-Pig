@@ -333,3 +333,13 @@ html[data-mode='dark'] .toast { background: #fff5fb; color: #261a3d; }
 .check[aria-checked='true'] { background: var(--good); }
 
 .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 20px 10px; }
+
+/* ---------- tax tips ---------- */
+.tip h3 { font-size: 17px; font-weight: 700; line-height: 1.2; margin: 8px 0 4px; }
+.tip p { font-size: 15px; line-height: 1.4; }
+.tiph { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tipday { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tipday h3 { margin: 2px 0 0; }
+.tipf { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.srclink { display: inline-block; margin-top: 8px; padding: 4px 0; font-weight: 600; font-size: 13px; color: var(--muted); text-decoration: underline; }
+.tipf .srclink { margin-top: 0; }
