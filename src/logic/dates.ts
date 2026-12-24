@@ -47,11 +47,13 @@ export function addMonths(s: ISODate, n: number, anchorDay?: number): ISODate {
 /** Whole days from a to b (b - a). Rounding absorbs daylight-saving hours. */
 export const diffDays = (a: ISODate, b: ISODate) => Math.round((fromISO(b).getTime() - fromISO(a).getTime()) / 86_400_000);
 
-/** "Mon, Dec 14" */
-export function fmtDay(s: ISODate): string {
+/** "Dec 14" */
+export function fmtShort(s: ISODate): string {
   const d = fromISO(s);
-  return `${DOW[d.getDay()]}, ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+  return `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
 }
+/** "Mon, Dec 14" */
+export const fmtDay = (s: ISODate) => `${DOW[fromISO(s).getDay()]}, ${fmtShort(s)}`;
 /** "December" */
 export const fmtMonth = (s: ISODate) => MONTHS[fromISO(s).getMonth()];
 

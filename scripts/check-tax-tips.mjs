@@ -1,8 +1,8 @@
-// Checks the tax tips against the IRS pages they cite: every `proof` phrase must still appear on its page.
+// Checks the tax tips and deadlines against the IRS pages they cite: every `proof` phrase must still appear on its page.
 // Needs internet, so it isn't part of `npm test` or CI. Run it by hand: npm run check-tips
 // It also lists dollar amounts and percentages in a tip that its page doesn't mention. Worked examples
 // ("a $1,000 write-off saves $120") land in that list too, so read it rather than trust it.
-import { TAX_TIPS, CHECKED_ON } from '../src/logic/taxTips.ts';
+import { TAX_DATES, TAX_TIPS, CHECKED_ON } from '../src/logic/taxTips.ts';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const ENTITIES = { amp: '&', nbsp: ' ', quot: '"', apos: "'", rsquo: "'", lsquo: "'", ldquo: '"', rdquo: '"', ndash: '–', mdash: '—' };
@@ -37,7 +37,8 @@ async function fetchPage(url) {
   }
 }
 
-const urls = [...new Set(TAX_TIPS.map((t) => t.url))];
+const DATES = TAX_DATES.map((d) => ({ id: `${d.name} ${d.by}`, url: d.url, proof: d.proof }));
+const urls = [...new Set([...TAX_TIPS, ...DATES].map((t) => t.url))];
 const pages = new Map();
 for (let i = 0; i < urls.length; i += 4) {
   // A few at a time, to go easy on irs.gov.
@@ -53,7 +54,7 @@ let failed = 0;
 for (const [url, page] of pages) {
   if (page.finalUrl && page.finalUrl !== url) notes.push(`moved: ${url} -> ${page.finalUrl}`);
 }
-for (const tip of TAX_TIPS) {
+for (const tip of [...TAX_TIPS, ...DATES]) {
   const page = pages.get(tip.url);
   if (page.error) {
     failed++;
@@ -65,10 +66,11 @@ for (const tip of TAX_TIPS) {
     failed++;
     console.log(`FAIL ${tip.id}: page doesn't say ${missing.map((m) => `"${m}"`).join(', ')} (${tip.url})`);
   }
-  const unseen = [...new Set(`${tip.title} ${tip.body}`.match(NUMBER) ?? [])].filter((n) => !page.text.includes(n));
+  const unseen = [...new Set(`${tip.title ?? ''} ${tip.body ?? ''}`.match(NUMBER) ?? [])].filter((n) => !page.text.includes(n));
   if (unseen.length) notes.push(`${tip.id}: ${unseen.join(', ')}`);
 }
 
-console.log(`\n${TAX_TIPS.length} tips, ${urls.length} pages, ${failed} failed. The tips say they were checked on ${CHECKED_ON}.`);
+console.log(`\n${TAX_TIPS.length} tips, ${DATES.length} deadlines, ${urls.length} pages, ${failed} failed. The tips say they were checked on ${CHECKED_ON}.`);
+console.log(`Deadlines run to ${TAX_DATES.at(-1).by}. After that the daily tip stops following the calendar.`);
 if (notes.length) console.log(`\nTo read (numbers a page doesn't mention, or pages that moved):\n  ${notes.join('\n  ')}`);
 process.exitCode = failed ? 1 : 0;

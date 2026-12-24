@@ -5,13 +5,13 @@ import { nextDue, dueRestOfMonth, markPaid, paidThisMonth } from './bills';
 import { budgetRows, overBudget, safeToSpend } from './budget';
 import { addDays, addMonths, daysLeftInMonth, daysLeftInWeek, diffDays, fmtDay, isISODate, relDays } from './dates';
 import { makeCategories } from './defaults';
-import { buildDemo } from './demo';
+import { buildDemo, keptPrefs } from './demo';
 import { crossedMilestones, jarPercent, jarSaved, reachedMilestones } from './jars';
 import { learnRule, merchantKey, suggestCategory } from './merchants';
 import { formatMoney, parseMoney, toInput } from './money';
 import { parseQuickAdd, tidyName } from './quickAdd';
-import { TAX_TIPS, TIP_CATS, TIP_ROTATION, tipOfDay } from './taxTips';
-import { SOLO, type Bill, type Category, type Tx } from './types';
+import { TAX_DATES, TAX_TIPS, TIP_CATS, TIP_GROUPS, TIP_ROTATION, dailyTip, searchTips, taxDateOn, tipFits, type TipFor } from './taxTips';
+import { DEFAULT_SETTINGS, SOLO, type Bill, type Category, type Settings, type Tx } from './types';
 
 let n = 0;
 const id = () => `id${++n}`;
@@ -262,6 +262,21 @@ describe('backup', () => {
     const parsed = parseBackup(JSON.stringify(makeBackup(off, new Date(0))));
     expect(parsed.ok && parsed.data.settings.show_tip).toBe(false);
   });
+  it('keeps who the tips fit, and the saved and learned ones', () => {
+    const settings = { ...demo.settings, tip_for: ['Students', 'Investors'] as TipFor[], tips_saved: ['wash-sale'], tips_done: ['brackets', 'match'] };
+    const parsed = parseBackup(JSON.stringify(makeBackup({ ...demo, settings }, new Date(0))));
+    expect(parsed.ok && parsed.data.settings).toEqual(settings);
+  });
+  it('reads backups from before those existed, and drops junk in them', () => {
+    const read = (patch: Record<string, unknown>) => {
+      const b = JSON.parse(JSON.stringify(makeBackup(demo, new Date(0))));
+      Object.assign(b.data.settings, patch); // undefined values disappear in the next stringify
+      const parsed = parseBackup(JSON.stringify(b));
+      return parsed.ok ? [parsed.data.settings.tip_for, parsed.data.settings.tips_saved, parsed.data.settings.tips_done] : null;
+    };
+    expect(read({ tip_for: undefined, tips_saved: undefined, tips_done: undefined })).toEqual([[], [], []]);
+    expect(read({ tip_for: ['Investors', 'Pirates', 5], tips_saved: ['a', 'a', null, 7], tips_done: 'brackets' })).toEqual([['Investors'], ['a'], []]);
+  });
   it('rejects money that is not whole cents', () => {
     const bad = makeBackup(demo, new Date(0));
     bad.data.transactions[0] = { ...bad.data.transactions[0], amount_cents: 5.5 };
@@ -276,6 +291,10 @@ describe('backup', () => {
 });
 
 describe('demo data', () => {
+  it('comes and goes without touching look-and-feel or tip progress, and brings none of the old data along', () => {
+    const look: Partial<Settings> = { mode: 'dark', reduce_motion: true, sounds: false, show_tip: false, tip_for: ['Investors'], tips_saved: ['wash-sale'], tips_done: ['match'] };
+    expect(keptPrefs({ ...DEFAULT_SETTINGS, ...look, default_account_id: 'old', featured_jar_id: 'old', last_backup_at: 5, setup_done: true })).toEqual(look);
+  });
   it('is on track, has every record in the solo workspace, and shows the 75% jar', () => {
     const d = buildDemo('2026-12-14', id, 1_000);
     const all = [...d.accounts, ...d.categories, ...d.transactions, ...d.bills, ...d.jars];
@@ -301,15 +320,100 @@ describe('tax tips', () => {
       expect(t.body.length, t.id).toBeLessThanOrEqual(210);
     }
   });
-  it('rotate one a day: same tip all day, every tip once per cycle', () => {
+  it('offer a choice for every group a tip is written for', () => {
+    const groups = new Set(TAX_TIPS.map((t) => t.for).filter((f) => f !== 'Everyone'));
+    expect(new Set(TIP_GROUPS.map((g) => g.id))).toEqual(groups);
+  });
+});
+
+describe('tax deadlines', () => {
+  it('are working days, in order, without overlaps, and name real tips', () => {
+    const ids = new Set(TAX_TIPS.map((t) => t.id));
+    let last = '';
+    for (const d of TAX_DATES) {
+      expect(isISODate(d.from) && isISODate(d.by), d.by).toBe(true);
+      expect(d.from > last && d.from < d.by, d.by).toBe(true);
+      expect(['Sat', 'Sun'], d.by).not.toContain(fmtDay(d.by).slice(0, 3));
+      expect(d.tips.length > 0 && d.tips.every((t) => ids.has(t)), d.by).toBe(true);
+      expect(d.url, d.by).toMatch(/^https:\/\/www\.irs\.gov\//);
+      expect(d.proof.length, d.by).toBeGreaterThan(0);
+      last = d.by;
+    }
+  });
+  it('lead from the first day through the deadline itself', () => {
+    expect(taxDateOn('2026-11-30')).toBeNull();
+    expect(taxDateOn('2026-12-01')?.by).toBe('2026-12-31');
+    expect(taxDateOn('2026-12-31')?.by).toBe('2026-12-31');
+    expect(taxDateOn('2027-01-01')).toBeNull();
+    expect(taxDateOn('2027-04-15')?.name).toBe('Tax day');
+  });
+});
+
+describe('daily tip', () => {
+  /** Tip ids shown on n days in a row. */
+  const run = (start: string, n: number, picks: TipFor[] = [], learned: string[] = []) =>
+    Array.from({ length: n }, (_, i) => dailyTip(addDays(start, i), picks, learned).tip.id);
+  const quiet = '2027-07-01'; // no deadline until September
+
+  it('rotates one a day: every tip once per cycle, then the same order again', () => {
     const n = TAX_TIPS.length;
-    expect(TIP_ROTATION).toHaveLength(n);
     expect(new Set(TIP_ROTATION).size).toBe(n);
-    expect(tipOfDay('2026-12-15')).toBe(tipOfDay('2026-12-15'));
-    expect(tipOfDay('2026-12-15')).not.toBe(tipOfDay('2026-12-16'));
-    const start = '2026-12-15';
-    const seen = new Set(Array.from({ length: n }, (_, i) => tipOfDay(addDays(start, i)).id));
-    expect(seen.size).toBe(n);
-    expect(tipOfDay(addDays(start, n))).toBe(tipOfDay(start));
+    const days = run(quiet, n);
+    expect(new Set(days).size).toBe(n);
+    expect(dailyTip(addDays(quiet, n), [], []).tip.id).toBe(days[0]);
+    expect(run(quiet, 1)).toEqual(run(quiet, 1));
+  });
+  it('sticks to what you picked, plus tips for everyone', () => {
+    const picks: TipFor[] = ['Students', 'Investors'];
+    const fits = TAX_TIPS.filter((t) => tipFits(t, picks));
+    expect(new Set(fits.map((t) => t.for))).toEqual(new Set(['Everyone', 'Students', 'Investors']));
+    expect(new Set(run(quiet, fits.length, picks))).toEqual(new Set(fits.map((t) => t.id)));
+  });
+  it('lets a close deadline lead, but only with tips that fit', () => {
+    const seen = new Set(run('2026-12-01', 31, ['Students', 'Investors']));
+    expect(seen).toEqual(new Set(['paper-loss', 'wash-sale', 'losses-offset', 'tuition-dec', 'gift-dec31']));
+    expect(dailyTip('2026-12-23', ['Investors'], []).date?.by).toBe('2026-12-31');
+    // W-2 week has nothing for someone who only invests, so it's a normal day.
+    expect(dailyTip('2027-01-28', ['Investors'], []).date).toBeNull();
+    expect(dailyTip('2027-01-28', ['Workers'], [])).toMatchObject({ tip: { id: 'w2-by-feb' }, date: { by: '2027-02-01' } });
+  });
+  it('moves on when you tap Got it, and drops the date once that deadline is learned', () => {
+    const learned: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const { tip, date } = dailyTip('2026-12-23', [], learned);
+      expect(date?.by).toBe('2026-12-31');
+      expect(learned).not.toContain(tip.id);
+      learned.push(tip.id);
+    }
+    const next = dailyTip('2026-12-23', [], learned);
+    expect(next.date).toBeNull();
+    expect(learned).not.toContain(next.tip.id);
+  });
+  it('starts over once everything is learned, and ignores ids of tips that are gone', () => {
+    const all = TAX_TIPS.map((t) => t.id);
+    expect(new Set(run(quiet, all.length, [], all)).size).toBe(all.length);
+    expect(dailyTip('2026-12-23', [], all).date).toBeNull();
+    expect(run(quiet, 5, [], ['no-such-tip'])).toEqual(run(quiet, 5));
+  });
+});
+
+describe('tip search', () => {
+  const ids = (q: string) => searchTips(q).map((t) => t.id);
+  it('finds words in the title, text or topic, in any order', () => {
+    expect(ids('wash sale')).toContain('wash-sale');
+    expect(ids('SALE wash')).toEqual(ids('wash sale'));
+    expect(ids('side gig')).toEqual(expect.arrayContaining(TAX_TIPS.filter((t) => t.cat === 'side').map((t) => t.id)));
+  });
+  it('forgives punctuation people skip or phones change', () => {
+    expect(ids('401k')).toEqual(expect.arrayContaining(['match', 'limits', 'solo-401k']));
+    expect(ids('w2')).toContain('w2-by-feb');
+    expect(ids('2500')).toContain('aotc');
+    expect(ids('can’t')).toEqual(ids("can't"));
+    expect(ids('can’t').length).toBeGreaterThan(0);
+  });
+  it('needs every word, and finds nothing for nothing', () => {
+    expect(ids('roth zebra')).toEqual([]);
+    expect(ids('')).toEqual([]);
+    expect(ids('  - ')).toEqual([]);
   });
 });

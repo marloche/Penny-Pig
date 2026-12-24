@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { accountBalance, liveAccounts } from '../logic/accounts';
 import { backupFileName, makeBackup, parseBackup } from '../logic/backup';
-import { buildDemo } from '../logic/demo';
+import { buildDemo, keptPrefs } from '../logic/demo';
 import { TAX_TIPS } from '../logic/taxTips';
 import { emptyData, type Settings as S } from '../logic/types';
 import { newId, store } from '../storage/store';
@@ -17,8 +17,6 @@ export function Settings() {
     navigator.storage?.persisted?.().then(setKept, () => setKept(false));
   }, []);
   const set = (patch: Partial<S>) => commit({ settings: patch });
-  /** Look-and-feel choices that survive loading or clearing demo data. */
-  const keptPrefs: Partial<S> = { mode: s.mode, reduce_motion: s.reduce_motion, sounds: s.sounds, show_tip: s.show_tip };
 
   const exportBackup = async () => {
     const text = JSON.stringify(makeBackup(data, new Date()), null, 1);
@@ -54,12 +52,12 @@ export function Settings() {
   const loadDemo = () => {
     if (data.transactions.length && !confirm('Demo data replaces everything you have entered. Continue?')) return;
     const demo = buildDemo(today, newId, Date.now());
-    store.replace({ ...demo, settings: { ...demo.settings, ...keptPrefs } });
+    store.replace({ ...demo, settings: { ...demo.settings, ...keptPrefs(s) } });
     go('home');
   };
 
   const clearDemo = () => {
-    store.replace({ ...emptyData(), settings: { ...emptyData().settings, ...keptPrefs } });
+    store.replace({ ...emptyData(), settings: { ...emptyData().settings, ...keptPrefs(s) } });
   };
 
   const eraseAll = () => {

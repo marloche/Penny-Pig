@@ -335,11 +335,40 @@ html[data-mode='dark'] .toast { background: #fff5fb; color: #261a3d; }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 20px 10px; }
 
 /* ---------- tax tips ---------- */
-.tip h3 { font-size: 17px; font-weight: 700; line-height: 1.2; margin: 8px 0 4px; }
 .tip p { font-size: 15px; line-height: 1.4; }
-.tiph { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tipday { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.tipday h3 { margin: 2px 0 0; }
-.tipf { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.tipday h3 { font-size: 17px; font-weight: 700; line-height: 1.2; margin-top: 2px; }
+.tip > .badge { margin-bottom: 8px; }
 .srclink { display: inline-block; margin-top: 8px; padding: 4px 0; font-weight: 600; font-size: 13px; color: var(--muted); text-decoration: underline; }
-.tipf .srclink { margin-top: 0; }
+.tipacts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.tipacts .btn { min-height: 42px; padding: 8px 14px; }
+.tipacts .more { margin-left: auto; padding: 11px 4px; }
+.btn.on { background: var(--good); color: #08261b; }
+.btn.saved svg { fill: currentColor; }
+
+.search { position: relative; }
+.search > svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.search .input { background: var(--surface); padding-left: 44px; padding-right: 50px; }
+.search .clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; background: none; border: 0; color: var(--muted); }
+
+.tipcount { overflow-wrap: anywhere; }
+
+.tipfor { margin: 8px 0 10px; }
+.tipprog { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.tipprog .bar { flex: 1; }
+
+.tipgrp { display: flex; flex-direction: column; gap: 8px; }
+.tipgh { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
+.tipgh h2 { font-size: 19px; font-weight: 700; }
+.card.tiplist { padding: 2px 14px; }
+.tipitem + .tipitem { border-top: 2.5px dashed color-mix(in srgb, var(--line) 22%, transparent); }
+.tiprow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 50px; padding: 8px 0; background: none; border: 0; text-align: left; font-size: 16px; font-weight: 600; line-height: 1.25; }
+.tipitem.done .tiprow { color: var(--muted); }
+.tiprow .st { flex: none; display: grid; place-items: center; position: relative; }
+.tiprow .st.ok { color: var(--good-text); }
+.tiprow .st.mark { color: var(--ink); }
+.tiprow .st.mark svg { fill: var(--accent); }
+.tiprow .chev { flex: none; display: grid; color: var(--muted); transition: transform 0.15s; }
+.tiprow[aria-expanded='true'] .chev { transform: rotate(180deg); }
+.reduce .tiprow .chev { transition: none; }
+.tipbody { padding-bottom: 14px; font-size: 15px; line-height: 1.4; }

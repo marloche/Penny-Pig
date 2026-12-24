@@ -1,6 +1,11 @@
 import { addDays, addMonths, fromISO, startOfMonth } from './dates';
 import { makeAccount, makeCategories, type NewId } from './defaults';
-import { DEFAULT_SETTINGS, SOLO, type Bill, type Data, type Jar, type Tx } from './types';
+import { DEFAULT_SETTINGS, SOLO, type Bill, type Data, type Jar, type Settings, type Tx } from './types';
+
+/** Look-and-feel choices and tax tip progress, which survive loading or clearing demo data. */
+export const keptPrefs = ({ mode, reduce_motion, sounds, show_tip, tip_for, tips_saved, tips_done }: Settings): Partial<Settings> => ({
+  mode, reduce_motion, sounds, show_tip, tip_for, tips_saved, tips_done,
+});
 
 /** Realistic sample data around `today`, for trying the app. Marked demo so Settings can clear it. */
 export function buildDemo(today: string, newId: NewId, now: number): Data {

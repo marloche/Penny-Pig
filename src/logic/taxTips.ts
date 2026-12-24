@@ -1,12 +1,13 @@
 // Static tax tips: general rules about US federal tax, for reading, not tax math. No other app data touches these.
 // Numbers are for tax year 2026 (the return filed in early 2027). Each tip links the IRS page it rests on, and
 // `proof` lists wording that page must still contain: `npm run check-tips` fetches every page and checks it.
-// Re-run it every January, when the IRS changes the numbers.
+// Re-run it every January, when the IRS changes the numbers. Then update TAX_YEAR and TAX_DATES too, and give a tip
+// a new id if its meaning changed, so people who marked the old one "Got it" see it again.
 // Only type imports here, so Node can load this file straight from scripts/check-tax-tips.mjs.
 import type { ISODate } from './types';
 
 export const TAX_YEAR = 2026;
-export const CHECKED_ON: ISODate = '2026-12-15';
+export const CHECKED_ON: ISODate = '2026-12-23';
 
 export type TipCat = 'basics' | 'paycheck' | 'accounts' | 'investing' | 'school' | 'side' | 'new' | 'giving' | 'rich' | 'traps';
 export type TipFor = 'Everyone' | 'Workers' | 'Investors' | 'Students' | 'Side gigs' | 'The wealthy';
@@ -37,12 +38,25 @@ export const TIP_CATS: { id: TipCat; name: string }[] = [
   { id: 'traps', name: 'Traps & myths' },
 ];
 
+/** The "What fits you?" choices. Tips for everyone always fit. */
+export const TIP_GROUPS: { id: TipFor; name: string }[] = [
+  { id: 'Students', name: 'Student' },
+  { id: 'Workers', name: 'Have a job' },
+  { id: 'Investors', name: 'Investor' },
+  { id: 'Side gigs', name: 'Side gig' },
+  { id: 'The wealthy', name: 'How the rich do it' },
+];
+
 const IRS = 'https://www.irs.gov';
 const CREDITS = `${IRS}/credits-and-deductions-for-individuals`;
 const BRACKETS = `${IRS}/filing/federal-income-tax-rates-and-brackets`;
 const EDU = `${IRS}/credits-deductions/individuals/education-credits-aotc-and-llc`;
 const NEW_DEDUCTIONS = `${IRS}/newsroom/working-families-tax-cuts-tax-deductions-for-working-americans-and-seniors`;
 const SCAMS = `${IRS}/help/tax-scams/recognize-tax-scams-and-fraud`;
+const EXTENSION = `${IRS}/filing/get-an-extension-to-file-your-tax-return`;
+const PAY_DATES = `${IRS}/faqs/estimated-tax/individuals/individuals-2`;
+const CALENDAR = `${IRS}/publications/p509`;
+const FORMS_1099 = `${IRS}/instructions/i1099gi`;
 
 export const TAX_TIPS: TaxTip[] = [
   // ---------- Basics ----------
@@ -109,8 +123,14 @@ export const TAX_TIPS: TaxTip[] = [
   {
     id: 'extension', cat: 'paycheck', for: 'Everyone',
     title: 'An extension is to file, not pay',
-    body: 'An extension moves the filing deadline, not the payment deadline. Paying what you can by April cuts the interest and penalties.',
-    source: 'IRS Topic 304', url: `${IRS}/taxtopics/tc304`, proof: ['an extension of time to file is not an extension of time to pay'],
+    body: 'An extension moves the filing deadline to October 15, not the payment deadline. Paying what you can by April cuts the interest and penalties.',
+    source: 'IRS: get an extension', url: EXTENSION, proof: ['gives you until october 15 to file', 'the extension is only for filing your return'],
+  },
+  {
+    id: 'w2-by-feb', cat: 'paycheck', for: 'Workers',
+    title: 'W-2s are due to you by Feb 1',
+    body: 'Employers must hand out 2026 W-2s by February 1, 2027. If you agreed to get yours online, it gets posted on a website instead.',
+    source: 'IRS Pub 509', url: CALENDAR, proof: ['for 2026 by february 1, 2027', 'agreed to receive form w-2 electronically'],
   },
   {
     id: 'file-on-time', cat: 'paycheck', for: 'Everyone',
@@ -158,6 +178,19 @@ export const TAX_TIPS: TaxTip[] = [
     body: 'In 2026 you can put up to $7,500 into an IRA, and up to $24,500 into a 401(k) from your paycheck.',
     source: 'IRS: 2026 limits', url: `${IRS}/newsroom/401k-limit-increases-to-24500-for-2026-ira-limit-increases-to-7500`,
     proof: ['$24,500', '$7,500'],
+  },
+  {
+    id: 'ira-april', cat: 'accounts', for: 'Workers',
+    title: 'IRAs stay open until April',
+    body: "Money can go into an IRA for 2026 until April 15, 2027. From January on, tell the IRA company which year it's for, or it may count for the new year.",
+    source: 'IRS Pub 590-A', url: `${IRS}/publications/p590a`,
+    proof: ['by the due date for filing your return for that year, not including extensions', 'you should tell the sponsor which year'],
+  },
+  {
+    id: 'fsa', cat: 'accounts', for: 'Workers',
+    title: 'FSA money can expire',
+    body: "Health FSA money left when the plan year ends is usually lost. Some plans add a grace period or let a little carry over, so the plan's own dates matter.",
+    source: 'IRS Pub 969', url: `${IRS}/publications/p969`, proof: ['generally "use-it-or-lose-it" plans', 'either a grace period or a carryover'],
   },
   {
     id: 'hsa', cat: 'accounts', for: 'Workers',
@@ -222,7 +255,13 @@ export const TAX_TIPS: TaxTip[] = [
     id: 'crypto', cat: 'investing', for: 'Investors',
     title: 'Every crypto swap counts',
     body: 'Crypto is property for tax purposes. Trading one coin for another, or spending it, counts as selling it, so track what you paid for each coin.',
-    source: 'IRS: digital assets', url: `${IRS}/filing/digital-assets`, proof: ['considered property', 'for another digital asset'],
+    source: 'IRS: digital assets', url: `${IRS}/filing/digital-assets`, proof: ['treated as property for federal income tax purposes', 'exchange it for another digital asset'],
+  },
+  {
+    id: 'broker-forms', cat: 'investing', for: 'Investors',
+    title: 'Broker forms come last',
+    body: 'Brokers get until mid-February to send a 1099-B, about two weeks later than W-2s. A return filed before it arrives can miss trades and need fixing.',
+    source: 'IRS: 1099 instructions', url: FORMS_1099, proof: ['forms 1099-b, 1099-da, 1099-s', 'must be furnished by february 1'],
   },
 
   // ---------- School ----------
@@ -265,6 +304,12 @@ export const TAX_TIPS: TaxTip[] = [
     body: "Full-time students under 24 whose earnings don't cover half their support can owe their parents' rate on investment income past a small amount.",
     source: 'IRS Topic 553', url: `${IRS}/taxtopics/tc553`, proof: ['under age 24', "more than half of the child's support"],
   },
+  {
+    id: 'tuition-dec', cat: 'school', for: 'Students',
+    title: 'Spring tuition can count early',
+    body: 'Tuition paid in 2026 for a term that starts in January–March 2027 counts toward a 2026 education credit, not a 2027 one.',
+    source: 'IRS: education credits', url: EDU, proof: ['first 3 months of 2027 if the qualified expenses were paid in 2026'],
+  },
 
   // ---------- Side gig ----------
   {
@@ -272,7 +317,7 @@ export const TAX_TIPS: TaxTip[] = [
     title: 'All side income is taxable',
     body: 'Cash, app payments and gig pay count even with no tax form. Apps only have to send a 1099-K over $20,000 and more than 200 payments.',
     source: 'IRS: Form 1099-K', url: `${IRS}/businesses/understanding-your-form-1099-k`,
-    proof: ['over $20,000 in more than 200 transactions', 'you must report all income'],
+    proof: ['more than $20,000 and more than 200 transactions', 'you must report all income'],
   },
   {
     id: 'se-tax', cat: 'side', for: 'Side gigs',
@@ -288,6 +333,12 @@ export const TAX_TIPS: TaxTip[] = [
     body: "No one withholds tax from gig pay. If you'll owe $1,000 or more, estimated tax is due each quarter, or a penalty can apply.",
     source: 'IRS: estimated taxes', url: `${IRS}/businesses/small-businesses-self-employed/estimated-taxes`,
     proof: ['expect to owe tax of $1,000 or more'],
+  },
+  {
+    id: 'quarter-dates', cat: 'side', for: 'Side gigs',
+    title: 'The four payment dates',
+    body: "Estimated tax is due April 15, June 15, September 15 and January 15. They aren't even quarters: the June payment covers just April and May.",
+    source: 'IRS: when to pay', url: PAY_DATES, proof: ['jan. 1–march 31 april 15 april 1–may 31 june 15', 'jan. 15 of the following year'],
   },
   {
     id: 'real-costs', cat: 'side', for: 'Side gigs',
@@ -376,6 +427,12 @@ export const TAX_TIPS: TaxTip[] = [
     title: 'Get a letter for $250 or more',
     body: 'To deduct any single gift of $250 or more, you need a written acknowledgment from the charity.',
     source: 'IRS Topic 506', url: `${IRS}/taxtopics/tc506`, proof: ['$250 or more', 'contemporaneous written acknowledgment'],
+  },
+  {
+    id: 'gift-dec31', cat: 'giving', for: 'Everyone',
+    title: 'Card gifts count when charged',
+    body: 'A charity gift on a credit card counts in the year of the charge. One made on Dec 31 is a 2026 gift, even if the card bill is paid in January.',
+    source: 'IRS Pub 526', url: `${IRS}/publications/p526`, proof: ['charged on your bank credit card are deductible in the year you make the charge'],
   },
   {
     id: 'daf', cat: 'giving', for: 'The wealthy',
@@ -476,8 +533,87 @@ export const TIP_ROTATION: TaxTip[] = (() => {
   return out;
 })();
 
-/** The same tip all day, a new one tomorrow; every tip comes round once per cycle. */
-export function tipOfDay(today: ISODate): TaxTip {
-  const n = TIP_ROTATION.length;
-  return TIP_ROTATION[((dayNumber(today) % n) + n) % n];
+export interface TaxDate {
+  /** First day its tips lead the daily card. */
+  from: ISODate;
+  /** The deadline, and the last day they lead. */
+  by: ISODate;
+  name: string;
+  /** Tip ids. Each must really depend on this date, because the card shows the date next to it. */
+  tips: string[];
+  /** Checked by scripts/check-tax-tips.mjs, like a tip's. */
+  url: string;
+  proof: string[];
+}
+
+/**
+ * Deadlines that make some tips matter now, in order. They are real dates (weekends and holidays already moved),
+ * so after the last one nothing leads: a missed January update can't show a wrong date.
+ */
+export const TAX_DATES: TaxDate[] = [
+  {
+    from: '2026-12-01', by: '2026-12-31', name: 'Year end',
+    tips: ['paper-loss', 'wash-sale', 'losses-offset', 'tuition-dec', 'gift-dec31', 'fsa'],
+    url: `${IRS}/publications/p550`, proof: ['the year in which the trade date occurs'],
+  },
+  {
+    from: '2027-01-08', by: '2027-01-15', name: 'Estimated tax', tips: ['quarter-dates', 'quarterly'],
+    url: `${IRS}/publications/p505`, proof: ['next payment is due january 15, 2027'],
+  },
+  {
+    from: '2027-01-25', by: '2027-02-01', name: 'W-2s arrive', tips: ['w2-by-feb'],
+    url: CALENDAR, proof: ['for 2026 by february 1, 2027'],
+  },
+  {
+    from: '2027-02-09', by: '2027-02-16', name: 'Broker forms arrive', tips: ['broker-forms'],
+    url: FORMS_1099, proof: ['february 28* february 15** 1099-c'],
+  },
+  {
+    from: '2027-03-15', by: '2027-04-15', name: 'Tax day',
+    tips: ['ira-april', 'file-on-time', 'free-file', 'extension', 'file-anyway', 'who-claims', 'aotc', 'quarter-dates'],
+    // The holidays decide what moves: Feb 15, 2027 is one, so broker forms get until the 16th. Apr 15 isn't.
+    url: CALENDAR, proof: ['due on the 15th day of the 4th month', "february 15—washington's birthday", 'april 16—district of columbia emancipation day'],
+  },
+  {
+    from: '2027-06-08', by: '2027-06-15', name: 'Estimated tax', tips: ['quarter-dates', 'quarterly'],
+    url: PAY_DATES, proof: ['april 1–may 31 june 15'],
+  },
+  {
+    from: '2027-09-08', by: '2027-09-15', name: 'Estimated tax', tips: ['quarter-dates', 'quarterly'],
+    url: PAY_DATES, proof: ['june 1–aug. 31 sept. 15'],
+  },
+  {
+    from: '2027-10-08', by: '2027-10-15', name: 'Extended returns', tips: ['extension'],
+    url: EXTENSION, proof: ['until october 15 to file'],
+  },
+];
+
+/** The deadline whose tips lead today, if there is one. */
+export const taxDateOn = (today: ISODate): TaxDate | null => TAX_DATES.find((d) => d.from <= today && today <= d.by) ?? null;
+
+/** With nothing picked, every tip fits. */
+export const tipFits = (tip: TaxTip, picks: readonly TipFor[]) => tip.for === 'Everyone' || !picks.length || picks.includes(tip.for);
+
+/**
+ * Today's tip. It stays the same all day unless "Got it" or new picks move it on. Near a deadline that deadline's
+ * tips lead, and `date` says which; then come the other tips that fit. Once every one is learned, they all come round again.
+ */
+export function dailyTip(today: ISODate, picks: readonly TipFor[], learned: readonly string[]): { tip: TaxTip; date: TaxDate | null } {
+  const fits = TIP_ROTATION.filter((t) => tipFits(t, picks));
+  const left = fits.filter((t) => !learned.includes(t.id));
+  const date = taxDateOn(today);
+  const due = date ? left.filter((t) => date.tips.includes(t.id)) : [];
+  const pool = due.length ? due : left.length ? left : fits;
+  const n = pool.length;
+  return { tip: pool[((dayNumber(today) % n) + n) % n], date: due.length ? date : null };
+}
+
+/** Lowercase without the punctuation people skip or phones change: "401k" finds 401(k), "w2" W-2, "2500" $2,500. */
+const plain = (s: string) => s.toLowerCase().replace(/['‘’(),-]/g, '');
+const SEARCHABLE = TAX_TIPS.map((t) => ({ tip: t, text: plain(`${t.title} ${t.body} ${TIP_CATS.find((c) => c.id === t.cat)!.name}`) }));
+
+/** Tips whose title, text or topic contains every word typed. */
+export function searchTips(query: string): TaxTip[] {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  return words.length ? SEARCHABLE.filter(({ text }) => words.every((w) => text.includes(w))).map(({ tip }) => tip) : [];
 }

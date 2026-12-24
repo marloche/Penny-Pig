@@ -1,4 +1,5 @@
 // Shared data shapes. Money is always integer cents (USD). Dates are local calendar days, 'YYYY-MM-DD'.
+import type { TipFor } from './taxTips';
 
 export type Cents = number;
 export type ISODate = string;
@@ -104,6 +105,11 @@ export interface Settings {
   featured_jar_id: string | null;
   /** Show the tax tip of the day card on Home. */
   show_tip: boolean;
+  /** Who the tax tips should fit. Empty = every tip. */
+  tip_for: TipFor[];
+  /** Tax tips bookmarked, and marked "Got it", by tip id. */
+  tips_saved: string[];
+  tips_done: string[];
 }
 
 export interface Tables {
@@ -131,6 +137,9 @@ export const DEFAULT_SETTINGS: Settings = {
   last_backup_at: null,
   featured_jar_id: null,
   show_tip: true,
+  tip_for: [],
+  tips_saved: [],
+  tips_done: [],
 };
 
 export const emptyData = (): Data => ({

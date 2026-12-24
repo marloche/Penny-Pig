@@ -1,4 +1,5 @@
 import { isISODate } from './dates';
+import { TIP_GROUPS } from './taxTips';
 import { DEFAULT_SETTINGS, TABLES, type Data, type Settings, type TableName } from './types';
 
 export const BACKUP_APP = 'penny-pig';
@@ -20,6 +21,8 @@ const isCents = (v: unknown): v is number => Number.isSafeInteger(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const strOrNull = (v: unknown) => v === null || isStr(v);
 const oneOf = (v: unknown, set: string[]) => isStr(v) && set.includes(v);
+/** The text entries of a list, each once. Anything that isn't a list gives an empty one. */
+const strings = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter(isStr))] : []);
 
 /** Per-table field checks: each returns the name of the first bad field, or null. */
 const CHECKS: Record<TableName, (r: Rec) => string | null> = {
@@ -53,6 +56,10 @@ function cleanSettings(raw: unknown): Settings {
   if (r.last_backup_at === null || isNum(r.last_backup_at)) s.last_backup_at = r.last_backup_at as number | null;
   if (strOrNull(r.featured_jar_id)) s.featured_jar_id = r.featured_jar_id as string | null;
   if (typeof r.show_tip === 'boolean') s.show_tip = r.show_tip;
+  const groups = strings(r.tip_for);
+  s.tip_for = TIP_GROUPS.map((g) => g.id).filter((id) => groups.includes(id));
+  s.tips_saved = strings(r.tips_saved);
+  s.tips_done = strings(r.tips_done);
   return s;
 }
 

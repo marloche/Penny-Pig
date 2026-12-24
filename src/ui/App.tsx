@@ -105,6 +105,8 @@ export function App() {
   const commit = useCallback((change: Change, message?: string) => {
     const undo = store.apply(change);
     if (message) setToast({ id: Date.now(), text: message, undo });
+    // An older Undo still on screen would put back its own copy of a setting and wipe this newer change to it, so drop it.
+    else setToast((t) => (Object.keys(change.settings ?? {}).some((k) => k in (t?.undo?.settings ?? {})) ? null : t));
     if (!asked.current) {
       asked.current = true;
       void askToKeepStorage();

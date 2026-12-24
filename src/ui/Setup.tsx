@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { addDays, isISODate } from '../logic/dates';
 import { ACCOUNT_TEMPLATES, CATEGORY_TEMPLATES, makeAccount, makeCategories } from '../logic/defaults';
-import { buildDemo } from '../logic/demo';
+import { buildDemo, keptPrefs } from '../logic/demo';
 import { formatMoney, parseMoney } from '../logic/money';
 import { tidyName } from '../logic/quickAdd';
-import { DEFAULT_SETTINGS, SOLO, type Bill, type StarterKey } from '../logic/types';
+import { SOLO, type Bill, type StarterKey } from '../logic/types';
 import { newId, store } from '../storage/store';
 import { useApp } from './App';
 import { CatIcon, Field, Icon, Penny } from './bits';
@@ -86,7 +86,7 @@ export function Setup() {
 
   const demo = () => {
     const d = buildDemo(today, newId, Date.now());
-    store.replace({ ...d, settings: { ...d.settings, mode: store.data.settings.mode ?? DEFAULT_SETTINGS.mode } });
+    store.replace({ ...d, settings: { ...d.settings, ...keptPrefs(store.data.settings) } });
   };
 
   return (
