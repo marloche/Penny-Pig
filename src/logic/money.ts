@@ -45,6 +45,9 @@ export function formatMoney(cents: Cents, { sign = 'auto', whole = false }: Form
   return body;
 }
 
+/** Rounded down to whole dollars, for sentences: 11419 -> "$114". Under $10 the cents still matter, so they stay. */
+export const roughMoney = (cents: Cents): string => formatMoney(Math.abs(cents) < 1000 ? cents : Math.floor(cents / 100) * 100, { whole: true });
+
 /** Cents as plain editable text: 550 -> "5.50", 500 -> "5". */
 export function toInput(cents: Cents): string {
   const abs = Math.abs(cents);
@@ -53,3 +56,21 @@ export function toInput(cents: Cents): string {
 }
 
 export const sum = (values: Cents[]): Cents => values.reduce((a, b) => a + b, 0);
+
+/**
+ * Splits `total` by weight, in whole `step`s, so the parts always add up to exactly `total`.
+ * Leftover steps go to the biggest remainders; anything smaller than one step goes to the first part.
+ */
+export function splitBy(total: Cents, weights: number[], step = 1): Cents[] {
+  const all = weights.reduce((a, w) => a + BigInt(w), 0n);
+  if (all === 0n || total <= 0) return weights.map(() => 0);
+  const steps = Math.floor(total / step);
+  const exact = weights.map((w) => BigInt(steps) * BigInt(w));
+  const parts = exact.map((e) => Number(e / all));
+  const byRemainder = exact.map((e, i) => ({ i, rest: Number(e % all) })).sort((a, b) => b.rest - a.rest || a.i - b.i);
+  const left = steps - sum(parts);
+  for (const { i } of byRemainder.slice(0, left)) parts[i]++;
+  const out = parts.map((p) => p * step);
+  out[0] += total - steps * step;
+  return out;
+}

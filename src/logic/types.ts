@@ -1,4 +1,5 @@
 // Shared data shapes. Money is always integer cents (USD). Dates are local calendar days, 'YYYY-MM-DD'.
+import type { SetupDraft } from './setup';
 import type { TipFor } from './taxTips';
 
 export type Cents = number;
@@ -100,6 +101,12 @@ export interface Settings {
   sounds: boolean;
   default_account_id: string | null;
   setup_done: boolean;
+  /** Answers so far, kept while setup is unfinished so closing the app loses nothing. */
+  setup_draft: SetupDraft | null;
+  /** What Penny calls you. Empty = "Hi there!". */
+  name: string;
+  /** Day the first budget was set. That month only counts the days from here on. */
+  started_on: ISODate | null;
   demo: boolean;
   last_backup_at: number | null;
   featured_jar_id: string | null;
@@ -133,6 +140,9 @@ export const DEFAULT_SETTINGS: Settings = {
   sounds: true,
   default_account_id: null,
   setup_done: false,
+  setup_draft: null,
+  name: '',
+  started_on: null,
   demo: false,
   last_backup_at: null,
   featured_jar_id: null,

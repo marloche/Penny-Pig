@@ -4,6 +4,7 @@ import { budgetRows, overBudget, safeToSpend, type Status } from '../logic/budge
 import { fmtDay, relDays } from '../logic/dates';
 import { jarPercent, jarSaved } from '../logic/jars';
 import { formatMoney } from '../logic/money';
+import { tidyPerson } from '../logic/setup';
 import { useApp } from './App';
 import { CatIcon, Gauge, Icon, JarArt, Money, Penny, type Mood } from './bits';
 import { TipOfDay } from './Tips';
@@ -13,8 +14,10 @@ const STATUS_TEXT: Record<Exclude<Status, 'setup'>, string> = { thriving: 'Thriv
 
 export function Home() {
   const { data, today, go, open } = useApp();
-  const s = safeToSpend(data.categories, data.transactions, today);
-  const over = overBudget(budgetRows(data.categories, data.transactions, today));
+  const { started_on } = data.settings;
+  const name = tidyPerson(data.settings.name);
+  const s = safeToSpend(data.categories, data.transactions, today, started_on);
+  const over = overBudget(budgetRows(data.categories, data.transactions, today, started_on));
   const bills = upcomingBills(data.bills).slice(0, 3);
   const jars = data.jars.filter((j) => !j.archived).sort((a, b) => a.order - b.order).slice(0, 3);
   const noAccounts = liveAccounts(data.accounts).length === 0;
@@ -23,7 +26,7 @@ export function Home() {
     <>
       <header className="hdr">
         <div>
-          <h1>Hi there!</h1>
+          <h1>Hi {name || 'there'}!</h1>
           <p className="sub">{fmtDay(today)}</p>
         </div>
         <button type="button" className="iconbtn" aria-label="Settings" onClick={() => go('settings')}>

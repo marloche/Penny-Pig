@@ -34,6 +34,7 @@ const PATHS: Record<string, string> = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>',
   upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 20h14"/>',
+  share: '<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -179,7 +180,8 @@ export function JarArt({ fraction, size = 90 }: { fraction: number; size?: numbe
 }
 
 /* ---------- gauge ---------- */
-export function Gauge({ left, pace }: { left: number; pace: number }) {
+/** The arc behind Penny. The tick marks even pace; leave `pace` out to hide it. */
+export function Gauge({ left, pace }: { left: number; pace?: number }) {
   const R = 100, cx = 120, cy = 122, W = 18;
   const pt = (fr: number, r = R) => {
     const a = Math.PI * (1 - fr);
@@ -189,18 +191,23 @@ export function Gauge({ left, pace }: { left: number; pace: number }) {
   const [ex, ey] = pt(f);
   const full = `M${cx - R} ${cy} A${R} ${R} 0 0 1 ${cx + R} ${cy}`;
   const part = `M${cx - R} ${cy} A${R} ${R} 0 0 1 ${ex.toFixed(2)} ${ey.toFixed(2)}`;
-  const [ax, ay] = pt(pace, R - 15);
-  const [bx, by] = pt(pace, R + 15);
-  const [lx, ly] = pt(pace, R + 24);
+  const [ax, ay] = pt(pace ?? 0, R - 15);
+  const [bx, by] = pt(pace ?? 0, R + 15);
+  // Near either end the label would sit on the tick, so it stops a little short.
+  const [lx, ly] = pt(Math.max(0.07, Math.min(0.93, pace ?? 0)), R + 26);
   return (
     <svg className="arc" viewBox="0 -16 240 150" width="268" height="167" aria-hidden="true">
       <path d={full} style={{ fill: 'none', stroke: 'var(--line)', strokeWidth: W + 6, strokeLinecap: 'round' }} />
       <path d={full} style={{ fill: 'none', stroke: 'var(--track)', strokeWidth: W, strokeLinecap: 'round' }} />
       {left > 0 && <path d={part} style={{ fill: 'none', stroke: 'var(--good)', strokeWidth: W, strokeLinecap: 'round' }} />}
-      <line x1={ax} y1={ay} x2={bx} y2={by} style={{ stroke: 'var(--ink)', strokeWidth: 4, strokeLinecap: 'round' }} />
-      <text x={lx} y={ly + 2} textAnchor="middle" style={{ fontWeight: 700, fontSize: 10, letterSpacing: '.06em', fill: 'var(--muted)' }}>
-        PACE
-      </text>
+      {pace !== undefined && (
+        <>
+          <line x1={ax} y1={ay} x2={bx} y2={by} style={{ stroke: 'var(--ink)', strokeWidth: 4, strokeLinecap: 'round' }} />
+          <text x={lx} y={ly + 2} textAnchor="middle" style={{ fontWeight: 700, fontSize: 10, letterSpacing: '.06em', fill: 'var(--muted)' }}>
+            PACE
+          </text>
+        </>
+      )}
     </svg>
   );
 }

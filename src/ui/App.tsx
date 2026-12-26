@@ -8,15 +8,16 @@ import { Activity } from './Activity';
 import { Bills } from './Bills';
 import { Budgets } from './Budgets';
 import { Home } from './Home';
+import { HowScreen } from './How';
 import { Jars } from './Jars';
 import { Settings } from './Settings';
-import { Setup } from './Setup';
+import { Ready, Setup } from './Setup';
 import { Sheets, type SheetState } from './Sheets';
 import { Tips } from './Tips';
 
 export type Tab = 'home' | 'activity' | 'budgets' | 'jars' | 'bills';
-/** Settings and Tips are screens without a tab. */
-export type View = Tab | 'settings' | 'tips';
+/** Tabs, plus screens without one. */
+export type View = Tab | 'settings' | 'tips' | 'how';
 
 interface Toast {
   id: number;
@@ -86,6 +87,9 @@ export function App() {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const asked = useRef(false);
+  /** Setup just finished: its last screen shows before Home. */
+  const [ready, setReady] = useState(false);
+  const inSetup = ready || !data.settings.setup_done;
 
   const mode = data.settings.mode === 'system' ? (systemDark ? 'dark' : 'light') : data.settings.mode;
   const reduceMotion = data.settings.reduce_motion ?? systemReduce;
@@ -132,6 +136,7 @@ export function App() {
 
   // Ctrl/Cmd+K anywhere, or "n" when not typing, opens Quick add.
   useEffect(() => {
+    if (inSetup) return;
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -144,23 +149,33 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [sheet]);
+  }, [sheet, inSetup]);
 
-  if (!data.settings.setup_done) {
+  if (inSetup) {
     return (
       <AppCtx.Provider value={ctx}>
-        <Setup />
+        {data.settings.setup_done ? (
+          <Ready
+            onDone={(then) => {
+              setReady(false);
+              go(then === 'budgets' ? 'budgets' : 'home');
+              if (then === 'quick') setSheet({ kind: 'quick' });
+            }}
+          />
+        ) : (
+          <Setup onReady={() => setReady(true)} />
+        )}
       </AppCtx.Provider>
     );
   }
 
-  const Screen = { home: Home, activity: Activity, budgets: Budgets, jars: Jars, bills: Bills, settings: Settings, tips: Tips }[view];
+  const Screen = { home: Home, activity: Activity, budgets: Budgets, jars: Jars, bills: Bills, settings: Settings, tips: Tips, how: HowScreen }[view];
   return (
     <AppCtx.Provider value={ctx}>
       <main className="main">
         <Screen />
       </main>
-      {view !== 'settings' && view !== 'tips' && (
+      {TABS.some(([t]) => t === view) && (
         <button type="button" className="fab" aria-label="Quick add (Ctrl+K)" onClick={() => setSheet({ kind: 'quick' })}>
           <Icon name="plus" size={30} />
         </button>

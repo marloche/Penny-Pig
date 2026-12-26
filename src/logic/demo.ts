@@ -2,9 +2,9 @@ import { addDays, addMonths, fromISO, startOfMonth } from './dates';
 import { makeAccount, makeCategories, type NewId } from './defaults';
 import { DEFAULT_SETTINGS, SOLO, type Bill, type Data, type Jar, type Settings, type Tx } from './types';
 
-/** Look-and-feel choices and tax tip progress, which survive loading or clearing demo data. */
-export const keptPrefs = ({ mode, reduce_motion, sounds, show_tip, tip_for, tips_saved, tips_done }: Settings): Partial<Settings> => ({
-  mode, reduce_motion, sounds, show_tip, tip_for, tips_saved, tips_done,
+/** Your name, look-and-feel choices, tax tip progress and unfinished setup, which survive loading or clearing demo data. */
+export const keptPrefs = ({ name, mode, reduce_motion, sounds, show_tip, tip_for, tips_saved, tips_done, setup_draft }: Settings): Partial<Settings> => ({
+  name, mode, reduce_motion, sounds, show_tip, tip_for, tips_saved, tips_done, setup_draft,
 });
 
 /** Realistic sample data around `today`, for trying the app. Marked demo so Settings can clear it. */

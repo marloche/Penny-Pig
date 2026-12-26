@@ -1,4 +1,5 @@
 import { isISODate } from './dates';
+import { tidyPerson } from './setup';
 import { TIP_GROUPS } from './taxTips';
 import { DEFAULT_SETTINGS, TABLES, type Data, type Settings, type TableName } from './types';
 
@@ -53,6 +54,8 @@ function cleanSettings(raw: unknown): Settings {
   if (strOrNull(r.default_account_id)) s.default_account_id = r.default_account_id as string | null;
   if (typeof r.setup_done === 'boolean') s.setup_done = r.setup_done;
   if (typeof r.demo === 'boolean') s.demo = r.demo;
+  if (isStr(r.name)) s.name = tidyPerson(r.name);
+  if (isISODate(r.started_on)) s.started_on = r.started_on;
   if (r.last_backup_at === null || isNum(r.last_backup_at)) s.last_backup_at = r.last_backup_at as number | null;
   if (strOrNull(r.featured_jar_id)) s.featured_jar_id = r.featured_jar_id as string | null;
   if (typeof r.show_tip === 'boolean') s.show_tip = r.show_tip;

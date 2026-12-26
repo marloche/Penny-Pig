@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { liveAccounts } from '../logic/accounts';
-import { liveFlex } from '../logic/budget';
+import { isFirstBudget, liveFlex } from '../logic/budget';
 import { addDays, fmtDay, isISODate } from '../logic/dates';
 import { COLORS, ICONS } from '../logic/defaults';
 import { crossedMilestones, jarSaved } from '../logic/jars';
@@ -364,7 +364,7 @@ function TxSheet({ id }: { id: string }) {
 
 /* ---------- category ---------- */
 function CategorySheet({ id }: { id?: string }) {
-  const { data, commit, close } = useApp();
+  const { data, today, commit, close } = useApp();
   const c = data.categories.find((x) => x.id === id);
   const [name, setName] = useState(c?.name ?? '');
   const [budget, setBudget] = useState(c && c.budget_cents ? toInput(c.budget_cents) : '');
@@ -380,7 +380,8 @@ function CategorySheet({ id }: { id?: string }) {
     const next: Category = c
       ? { ...c, name: name.trim(), budget_cents: income ? 0 : cents, icon, color }
       : { id: newId(), workspace_id: SOLO, name: name.trim(), kind: 'flex', icon, color, budget_cents: cents, order: nextOrder(liveFlex(data.categories)) };
-    commit({ put: { categories: [next] } }, c ? 'Saved' : `${next.name} added`);
+    const starts = data.settings.started_on === null && isFirstBudget(data.categories, next);
+    commit({ put: { categories: [next] }, settings: starts ? { started_on: today } : undefined }, c ? 'Saved' : `${next.name} added`);
     close();
   };
 

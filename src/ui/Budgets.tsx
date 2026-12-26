@@ -1,14 +1,16 @@
-import { budgetRows, safeToSpend } from '../logic/budget';
-import { fmtMonth } from '../logic/dates';
+import { budgetRows, budgetSpan, safeToSpend } from '../logic/budget';
+import { addMonths, endOfMonth, fmtMonth, fmtShort, startOfMonth } from '../logic/dates';
 import { formatMoney } from '../logic/money';
 import { useApp } from './App';
 import { Bar, CatIcon, COLOR_VAR, Icon, Money } from './bits';
 
 export function Budgets() {
   const { data, today, open } = useApp();
-  const rows = budgetRows(data.categories, data.transactions, today);
-  const s = safeToSpend(data.categories, data.transactions, today);
-  const pace = 1 - s.pace_fraction; // share of the month already gone
+  const { started_on } = data.settings;
+  const rows = budgetRows(data.categories, data.transactions, today, started_on);
+  const s = safeToSpend(data.categories, data.transactions, today, started_on);
+  const span = budgetSpan(today, started_on);
+  const pace = 1 - s.pace_fraction; // share of the budgeted days already gone
   const income = data.categories.filter((c) => c.kind === 'income' && !c.archived);
 
   return (
@@ -16,7 +18,11 @@ export function Budgets() {
       <header className="hdr">
         <div>
           <h1>Budgets</h1>
-          <p className="sub">{fmtMonth(today)} · resets on the 1st</p>
+          <p className="sub">
+            {span.part && s.flex_budget > 0
+              ? `${fmtShort(span.first)}${span.days > 1 ? `–${Number(endOfMonth(today).slice(8))}` : ''} · ${span.days} ${span.days === 1 ? "day's" : "days'"} worth. Full budgets from ${fmtShort(addMonths(startOfMonth(today), 1))}`
+              : `${fmtMonth(today)} · resets on the 1st`}
+          </p>
         </div>
         <button type="button" className="iconbtn" aria-label="New category" onClick={() => open({ kind: 'category' })}>
           <Icon name="plus" />
@@ -46,7 +52,7 @@ export function Budgets() {
                 <CatIcon icon={r.category.icon} color={r.category.color} />
                 <span className="bname ell">{r.category.name}</span>
                 <span className="small">
-                  <Money cents={r.spent} /> <span className="muted">/ {formatMoney(r.category.budget_cents, { whole: true })}</span>
+                  <Money cents={r.spent} /> <span className="muted">/ {formatMoney(r.budget, { whole: true })}</span>
                 </span>
               </span>
               <Bar fraction={r.used} over={over} color={COLOR_VAR[r.category.color]} pace={r.category.budget_cents ? pace : undefined} />

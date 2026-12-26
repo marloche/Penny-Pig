@@ -292,8 +292,8 @@ describe('backup', () => {
 
 describe('demo data', () => {
   it('comes and goes without touching look-and-feel or tip progress, and brings none of the old data along', () => {
-    const look: Partial<Settings> = { mode: 'dark', reduce_motion: true, sounds: false, show_tip: false, tip_for: ['Investors'], tips_saved: ['wash-sale'], tips_done: ['match'] };
-    expect(keptPrefs({ ...DEFAULT_SETTINGS, ...look, default_account_id: 'old', featured_jar_id: 'old', last_backup_at: 5, setup_done: true })).toEqual(look);
+    const look: Partial<Settings> = { name: 'Robin', mode: 'dark', reduce_motion: true, sounds: false, show_tip: false, tip_for: ['Investors'], tips_saved: ['wash-sale'], tips_done: ['match'], setup_draft: null };
+    expect(keptPrefs({ ...DEFAULT_SETTINGS, ...look, default_account_id: 'old', featured_jar_id: 'old', last_backup_at: 5, setup_done: true, started_on: '2026-12-01' })).toEqual(look);
   });
   it('is on track, has every record in the solo workspace, and shows the 75% jar', () => {
     const d = buildDemo('2026-12-14', id, 1_000);

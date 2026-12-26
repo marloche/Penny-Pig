@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { accountBalance, liveAccounts } from '../logic/accounts';
-import { backupFileName, makeBackup, parseBackup } from '../logic/backup';
+import { backupFileName, makeBackup } from '../logic/backup';
 import { buildDemo, keptPrefs } from '../logic/demo';
 import { TAX_TIPS } from '../logic/taxTips';
 import { emptyData, type Settings as S } from '../logic/types';
 import { newId, store } from '../storage/store';
 import { useApp } from './App';
 import { Icon, Money, Seg, Toggle } from './bits';
+import { RestoreButton } from './Restore';
 
 export function Settings() {
   const { data, today, commit, say, go, open } = useApp();
   const s = data.settings;
-  const file = useRef<HTMLInputElement>(null);
   const [kept, setKept] = useState<boolean | null>(null);
   useEffect(() => {
     navigator.storage?.persisted?.().then(setKept, () => setKept(false));
@@ -37,16 +37,6 @@ export function Settings() {
     } catch {
       say('Backup cancelled');
     }
-  };
-
-  const importBackup = async (f: File) => {
-    const parsed = parseBackup(await f.text());
-    if (!parsed.ok) return say(parsed.error);
-    const n = parsed.data.transactions.length;
-    if (!confirm(`Replace everything in Penny-Pig with this backup (${n} transactions)? This can't be undone.`)) return;
-    store.replace({ ...parsed.data, settings: { ...parsed.data.settings, setup_done: true } });
-    say('Backup restored');
-    go('home');
   };
 
   const loadDemo = () => {
@@ -78,6 +68,28 @@ export function Settings() {
           <h1>Settings</h1>
         </div>
       </header>
+
+      <section className="card">
+        <label className="srow">
+          <span>Your name</span>
+          <input
+            className="input namebox"
+            placeholder="Name"
+            autoComplete="given-name"
+            enterKeyHint="done"
+            maxLength={24}
+            value={s.name}
+            onChange={(e) => set({ name: e.target.value })}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+        </label>
+        <button type="button" className="srow" onClick={() => go('how')}>
+          <span>How Penny works</span>
+          <span className="muted" aria-hidden="true">
+            ›
+          </span>
+        </button>
+      </section>
 
       <section className="card">
         <div className="srow col">
@@ -141,20 +153,9 @@ export function Settings() {
           <button type="button" className="btn" onClick={exportBackup}>
             <Icon name="download" size={18} /> Export backup
           </button>
-          <button type="button" className="btn ghost" onClick={() => file.current?.click()}>
+          <RestoreButton className="btn ghost" onError={say}>
             <Icon name="upload" size={18} /> Restore
-          </button>
-          <input
-            ref={file}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (f) void importBackup(f);
-            }}
-          />
+          </RestoreButton>
         </div>
         <p className="tiny muted" style={{ marginTop: 10 }}>
           {store.error ?? (kept ? 'Storage: kept safe by the browser.' : 'Storage: the browser may clear it if space runs low. Add Penny-Pig to your Home Screen and keep backups.')}
