@@ -427,3 +427,40 @@ html[data-mode='dark'] .toast { background: #fff5fb; color: #261a3d; }
 .tiprow[aria-expanded='true'] .chev { transform: rotate(180deg); }
 .reduce .tiprow .chev { transition: none; }
 .tipbody { padding-bottom: 14px; font-size: 15px; line-height: 1.4; }
+
+/* ---------- cards ---------- */
+.plastic { position: relative; display: block; width: 38px; height: 26px; flex: none; border: 2.5px solid var(--line); border-radius: 7px; background: var(--cc); }
+.plastic::before { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 4px; background: var(--line); }
+.plastic i { position: absolute; left: 4px; bottom: 3px; width: 9px; height: 4px; border-radius: 2px; background: #fff; }
+.plastic.big { width: 84px; height: 56px; border-width: 3px; border-radius: 12px; box-shadow: var(--shadow-sm); transform: rotate(-5deg); }
+.plastic.big::before { top: 9px; height: 9px; }
+.plastic.big i { left: 8px; bottom: 8px; width: 20px; height: 8px; border-radius: 4px; }
+.verdict { font-size: 21px; font-weight: 700; line-height: 1.15; margin: 2px 0; }
+.gnum.fit { margin-top: 0; font-size: clamp(34px, 11.5vw, 48px); }
+.lastyear { margin-top: 10px; }
+.why b { font-weight: 600; }
+.rowbtn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0; background: none; border: 0; text-align: left; color: inherit; }
+.trow .grow > .tname, .trow .grow > .tsub { display: block; }
+.trow .grow > .tname { line-height: 1.2; }
+.wline { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 15px; }
+.wline svg { flex: none; }
+.wline .small { display: block; }
+.wline .num { font-size: 16px; white-space: nowrap; }
+.whead { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; padding-bottom: 6px; border-bottom: 2.5px dashed color-mix(in srgb, var(--line) 22%, transparent); }
+.whead b { font-weight: 700; }
+.chore { flex: none; width: 100%; }
+.chore b, .pickcard b { font-weight: 600; display: block; line-height: 1.25; }
+.chore .small, .pickcard .checkrow .small { display: block; }
+.plainlink { color: inherit; }
+.pickcard { padding: 4px 0; }
+.pickcard + .pickcard { border-top: 2.5px dashed color-mix(in srgb, var(--line) 22%, transparent); margin-top: 8px; padding-top: 10px; }
+.pickcard .checkrow { width: 100%; }
+.pickcard .more { padding: 8px 0 4px 40px; }
+.opened { gap: 8px; }
+.select.mon { width: 86px; }
+.select.acct { width: 180px; }
+.srow b { font-weight: 600; }
+.err.center { font-style: normal; }
+@media (max-width: 350px) {
+  .pickcard .more { padding-left: 0; }
+}

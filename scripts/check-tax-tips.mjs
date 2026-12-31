@@ -3,49 +3,11 @@
 // It also lists dollar amounts and percentages in a tip that its page doesn't mention. Worked examples
 // ("a $1,000 write-off saves $120") land in that list too, so read it rather than trust it.
 import { TAX_DATES, TAX_TIPS, CHECKED_ON } from '../src/logic/taxTips.ts';
-
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
-const ENTITIES = { amp: '&', nbsp: ' ', quot: '"', apos: "'", rsquo: "'", lsquo: "'", ldquo: '"', rdquo: '"', ndash: '–', mdash: '—' };
-
-/** Text of the page's own content, lowercased, with curly quotes made straight so phrases match. */
-function pageText(html) {
-  // Only what's inside <main>: the site menus around it would match almost any word.
-  const start = html.search(/<main[\s>]/i);
-  const end = html.lastIndexOf('</main>');
-  return (start >= 0 && end > start ? html.slice(start, end) : html)
-    .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&([a-z]+);/gi, (m, name) => ENTITIES[name.toLowerCase()] ?? m)
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
-}
-
-async function fetchPage(url) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'text/html' }, signal: AbortSignal.timeout(30_000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return { text: pageText(await res.text()), finalUrl: res.url };
-    } catch (err) {
-      if (attempt === 3) return { error: err.message ?? String(err) };
-      await new Promise((r) => setTimeout(r, 1500 * attempt));
-    }
-  }
-}
+import { fetchPages } from './pages.mjs';
 
 const DATES = TAX_DATES.map((d) => ({ id: `${d.name} ${d.by}`, url: d.url, proof: d.proof }));
 const urls = [...new Set([...TAX_TIPS, ...DATES].map((t) => t.url))];
-const pages = new Map();
-for (let i = 0; i < urls.length; i += 4) {
-  // A few at a time, to go easy on irs.gov.
-  const batch = urls.slice(i, i + 4);
-  const got = await Promise.all(batch.map(fetchPage));
-  batch.forEach((url, j) => pages.set(url, got[j]));
-}
+const pages = await fetchPages(urls);
 
 const NUMBER = /\$\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?%/g;
 const notes = [];

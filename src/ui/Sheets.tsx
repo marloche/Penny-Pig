@@ -1,6 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState } from 'react';
 import { liveAccounts } from '../logic/accounts';
 import { isFirstBudget, liveFlex } from '../logic/budget';
+import { bestCard, buyKind, catMap, heldCards } from '../logic/cards';
 import { addDays, fmtDay, isISODate } from '../logic/dates';
 import { COLORS, ICONS } from '../logic/defaults';
 import { crossedMilestones, jarSaved } from '../logic/jars';
@@ -11,6 +12,9 @@ import { SOLO, type Account, type Bill, type Category, type ColorName, type Freq
 import { newId } from '../storage/store';
 import { useApp } from './App';
 import { CatIcon, COLOR_VAR, Field, Icon, Seg, Sheet, Toggle } from './bits';
+import { CardSheet, MovesSheet, PerkSheet } from './CardForms';
+import { WhyCard } from './Cards';
+import { DeleteButton, Form, MoneyInput } from './form';
 
 export type SheetState =
   | null
@@ -20,7 +24,10 @@ export type SheetState =
   | { kind: 'bill'; id?: string }
   | { kind: 'jar'; id?: string }
   | { kind: 'contribute'; jar_id: string; out?: boolean }
-  | { kind: 'account'; id?: string };
+  | { kind: 'account'; id?: string }
+  | { kind: 'card'; account_id: string }
+  | { kind: 'perk'; account_id: string; perk: string }
+  | { kind: 'moves' };
 
 export function Sheets({ sheet }: { sheet: SheetState }) {
   if (!sheet) return null;
@@ -40,6 +47,12 @@ export function Sheets({ sheet }: { sheet: SheetState }) {
       return <ContributeSheet key={key} jar_id={sheet.jar_id} out={sheet.out} />;
     case 'account':
       return <AccountSheet key={key} id={sheet.id} />;
+    case 'card':
+      return <CardSheet key={key} id={sheet.account_id} />;
+    case 'perk':
+      return <PerkSheet key={key} account_id={sheet.account_id} perk={sheet.perk} />;
+    case 'moves':
+      return <MovesSheet key={key} />;
   }
 }
 
@@ -47,31 +60,20 @@ export function Sheets({ sheet }: { sheet: SheetState }) {
 const byOrder = <T extends { order: number }>(a: T, b: T) => a.order - b.order;
 const nextOrder = (rows: { order: number }[]) => rows.reduce((m, r) => Math.max(m, r.order + 1), 0);
 
-function MoneyInput({ value, onChange, autoFocus, placeholder = '0.00', big }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; placeholder?: string; big?: boolean }) {
-  return (
-    <input
-      className={`input num${big ? ' big' : ''}`}
-      inputMode="decimal"
-      autoComplete="off"
-      placeholder={placeholder}
-      value={value}
-      autoFocus={autoFocus}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  );
-}
-
-function AccountChips({ value, onChange }: { value: string | null; onChange: (id: string) => void }) {
+function AccountChips({ value, onChange, label = 'From account', best }: { value: string | null; onChange: (id: string) => void; label?: string; best?: string }) {
   const { data } = useApp();
-  const accounts = liveAccounts(data.accounts);
+  const live = liveAccounts(data.accounts);
+  // Paying: cards first, since one of them is usually the answer.
+  const accounts = best === undefined ? live : [...live.filter((a) => a.card), ...live.filter((a) => !a.card)];
   if (accounts.length < 2) return null;
   return (
     <div className="field">
-      <span>From account</span>
+      <span>{label}</span>
       <div className="chips">
         {accounts.map((a) => (
           <button type="button" key={a.id} className={`chip${a.id === value ? ' hl' : ''}`} aria-pressed={a.id === value} onClick={() => onChange(a.id)}>
             {a.name}
+            {a.id === best && <span className="k">best</span>}
           </button>
         ))}
       </div>
@@ -107,39 +109,6 @@ function ColorPicker({ value, onChange }: { value: ColorName; onChange: (v: Colo
   );
 }
 
-function Form({ onSubmit, children }: { onSubmit: () => void; children: ReactNode }) {
-  return (
-    <form
-      className="stack"
-      style={{ gap: 14 }}
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault();
-        onSubmit();
-      }}
-      onKeyDown={(e) => {
-        // Enter on a picker chip saves, like Enter in a text field, instead of re-clicking the chip.
-        if (e.key === 'Enter' && e.target instanceof HTMLElement && e.target.matches('.chip, .pick, .swatch, .seg button')) {
-          e.preventDefault();
-          onSubmit();
-        }
-      }}
-    >
-      {children}
-    </form>
-  );
-}
-
-/** Asks once, then acts on the second tap. Avoids a browser dialog for small deletes that Undo can reverse. */
-function DeleteButton({ label, onConfirm }: { label: string; onConfirm: () => void }) {
-  const [armed, setArmed] = useState(false);
-  return (
-    <button type="button" className={`btn ${armed ? 'danger' : 'plain'}`} onClick={() => (armed ? onConfirm() : setArmed(true))}>
-      <Icon name="trash" size={18} />
-      {armed ? 'Tap again' : label}
-    </button>
-  );
-}
-
 /* ---------- Quick add ---------- */
 function QuickAdd() {
   const { data, today, commit, close } = useApp();
@@ -147,16 +116,22 @@ function QuickAdd() {
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [day, setDay] = useState(today);
-  const [account, setAccount] = useState<string | null>(
-    accounts.find((a) => a.id === data.settings.default_account_id)?.id ?? accounts[0]?.id ?? null,
-  );
+  const [paidWith, setPaidWith] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const parsed = parseQuickAdd(text);
   const cats = liveFlex(data.categories).sort(byOrder);
   const incomeCat = data.categories.find((c) => c.kind === 'income' && !c.archived) ?? null;
   const sug = parsed && !parsed.income ? suggestCategory(parsed.merchant, data.rules, data.categories) : { category_id: null, source: null };
   const category = parsed?.income ? incomeCat?.id ?? null : picked ?? sug.category_id;
-  const catName = data.categories.find((c) => c.id === category)?.name;
+  const cat = data.categories.find((c) => c.id === category) ?? null;
+  const catName = cat?.name;
+
+  // Which card pays most, once it's clear what this is. A tap on another account always wins.
+  const cards = heldCards(data.accounts);
+  const advice =
+    parsed && !parsed.income && (cat || !cats.length) && cards.length ? bestCard(cards, buyKind(parsed.merchant, cat), data.transactions, catMap(data.categories), today) : null;
+  const usual = accounts.find((a) => a.id === data.settings.default_account_id)?.id ?? accounts[0]?.id ?? null;
+  const account = paidWith ?? (data.settings.pick_card ? advice?.card.account.id : undefined) ?? usual;
 
   const submit = () => {
     setTried(true);
@@ -235,7 +210,10 @@ function QuickAdd() {
           </div>
         )}
 
-        <AccountChips value={account} onChange={setAccount} />
+        <div className="stack" style={{ gap: 8 }}>
+          <AccountChips value={account} onChange={setPaidWith} label={parsed?.income ? 'Into account' : 'Pay with'} best={advice?.card.account.id ?? (cards.length && !parsed?.income ? '' : undefined)} />
+          {advice && parsed && <WhyCard advice={advice} cents={parsed.amount_cents} cards={cards} account_id={account} />}
+        </div>
 
         <div className="field">
           <span>When</span>

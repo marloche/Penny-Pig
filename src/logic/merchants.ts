@@ -20,6 +20,7 @@ export const STARTER: Record<string, StarterKey> = {
   // groceries
   groceries: 'groc', grocery: 'groc', supermarket: 'groc', 'trader joes': 'groc', aldi: 'groc', publix: 'groc',
   kroger: 'groc', safeway: 'groc', costco: 'groc', 'whole foods': 'groc', wholefoods: 'groc', heb: 'groc',
+  instacart: 'groc',
   // transport
   gas: 'trans', fuel: 'trans', shell: 'trans', chevron: 'trans', exxon: 'trans', uber: 'trans', lyft: 'trans',
   parking: 'trans', bus: 'trans', train: 'trans', metro: 'trans', toll: 'trans', transit: 'trans',

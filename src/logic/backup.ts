@@ -25,10 +25,24 @@ const oneOf = (v: unknown, set: string[]) => isStr(v) && set.includes(v);
 /** The text entries of a list, each once. Anything that isn't a list gives an empty one. */
 const strings = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter(isStr))] : []);
 
+const isMonth = (v: unknown) => isStr(v) && isISODate(`${v}-01`);
+const isAmount = (v: unknown) => isCents(v) && v >= 0;
+/** Credit card details on an account. Only credit cards have them. */
+function isCard(v: unknown): boolean {
+  const c = v as Rec | null;
+  if (!c || typeof c !== 'object' || !oneOf(c.kind, ['csp', 'rhg', 'custom']) || !isMonth(c.opened) || !isMonth(c.since) || !Array.isArray(c.uses)) return false;
+  if (!(c.uses as Rec[]).every((u) => u && isStr(u.perk) && isISODate(u.date) && isAmount(u.amount_cents))) return false;
+  if (c.kind === 'custom' && !(isAmount(c.rate_bp) && isAmount(c.fee_cents))) return false;
+  const b = c.bonus as Rec | undefined;
+  if (b !== undefined && !(b && isAmount(b.spend_cents) && isISODate(b.by) && isAmount(b.worth_cents))) return false;
+  return c.kept === undefined || isMonth(c.kept);
+}
+
 /** Per-table field checks: each returns the name of the first bad field, or null. */
 const CHECKS: Record<TableName, (r: Rec) => string | null> = {
   accounts: (r) =>
-    !isStr(r.name) ? 'name' : !oneOf(r.kind, ['checking', 'savings', 'cash', 'credit']) ? 'kind' : !isCents(r.opening_cents) ? 'opening_cents' : !isNum(r.order) ? 'order' : null,
+    !isStr(r.name) ? 'name' : !oneOf(r.kind, ['checking', 'savings', 'cash', 'credit']) ? 'kind' : !isCents(r.opening_cents) ? 'opening_cents' : !isNum(r.order) ? 'order'
+      : r.card !== undefined && !isCard(r.card) ? 'card' : null,
   categories: (r) =>
     !isStr(r.name) ? 'name' : !oneOf(r.kind, ['flex', 'income']) ? 'kind' : !isStr(r.icon) ? 'icon' : !isStr(r.color) ? 'color'
       : !isCents(r.budget_cents) || (r.budget_cents as number) < 0 ? 'budget_cents' : !isNum(r.order) ? 'order' : null,
@@ -63,6 +77,9 @@ function cleanSettings(raw: unknown): Settings {
   s.tip_for = TIP_GROUPS.map((g) => g.id).filter((id) => groups.includes(id));
   s.tips_saved = strings(r.tips_saved);
   s.tips_done = strings(r.tips_done);
+  if (typeof r.show_cards === 'boolean') s.show_cards = r.show_cards;
+  if (typeof r.pick_card === 'boolean') s.pick_card = r.pick_card;
+  s.cards_once = strings(r.cards_once);
   return s;
 }
 

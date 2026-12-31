@@ -42,6 +42,7 @@ const PATHS: Record<string, string> = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>',
   mark: '<path d="M6 3.5h12v17l-6-4.5-6 4.5z"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>',
 };
 
 export function Icon({ name, size = 22 }: { name: IconName | keyof typeof PATHS; size?: number }) {

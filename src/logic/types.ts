@@ -22,6 +22,37 @@ export interface Account {
   opening_cents: Cents;
   order: number;
   archived?: boolean;
+  /** Set on credit cards Penny gets the most out of. */
+  card?: CardInfo;
+}
+
+/** 'custom' is a card Penny doesn't know: its rate and fee are typed in. The rest are in cardFacts.ts. */
+export type CardKind = 'csp' | 'rhg' | 'custom';
+export interface CardInfo {
+  kind: CardKind;
+  /** Month it was opened, 'YYYY-MM'. Yearly perks and the fee turn over in this month. */
+  opened: string;
+  /** First month Penny counts, 'YYYY-MM'. Fees from before it are left out, because that month's rewards were never logged. */
+  since: string;
+  /** Perks used or turned on, oldest first. */
+  uses: PerkUse[];
+  /** Custom cards only: hundredths of a percent back on everything, and the yearly fee. */
+  rate_bp?: number;
+  fee_cents?: Cents;
+  bonus?: WelcomeBonus;
+  /** Fee month ('YYYY-MM') you already decided to keep the card for. */
+  kept?: string;
+}
+export interface PerkUse {
+  perk: string;
+  date: ISODate;
+  amount_cents: Cents;
+}
+/** Spend this much by this day and it pays this much. */
+export interface WelcomeBonus {
+  spend_cents: Cents;
+  by: ISODate;
+  worth_cents: Cents;
 }
 
 /** Built-in categories carry a starter key so the starter merchant list can find them. */
@@ -117,6 +148,12 @@ export interface Settings {
   /** Tax tips bookmarked, and marked "Got it", by tip id. */
   tips_saved: string[];
   tips_done: string[];
+  /** Show the credit cards card on Home. */
+  show_cards: boolean;
+  /** Quick add picks the best card by itself. Off = it only points it out. */
+  pick_card: boolean;
+  /** "Set once" card chores ticked off, by id. */
+  cards_once: string[];
 }
 
 export interface Tables {
@@ -150,6 +187,9 @@ export const DEFAULT_SETTINGS: Settings = {
   tip_for: [],
   tips_saved: [],
   tips_done: [],
+  show_cards: true,
+  pick_card: true,
+  cards_once: [],
 };
 
 export const emptyData = (): Data => ({

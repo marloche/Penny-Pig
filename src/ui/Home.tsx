@@ -7,6 +7,7 @@ import { formatMoney } from '../logic/money';
 import { tidyPerson } from '../logic/setup';
 import { useApp } from './App';
 import { CatIcon, Gauge, Icon, JarArt, Money, Penny, type Mood } from './bits';
+import { CardsOnHome } from './Cards';
 import { TipOfDay } from './Tips';
 
 const MOOD: Record<Status, Mood> = { thriving: 'happy', on_track: 'smile', caution: 'worried', setup: 'calm' };
@@ -101,6 +102,8 @@ export function Home() {
           </button>
         </div>
       )}
+
+      {data.settings.show_cards && <CardsOnHome />}
 
       <section className="card">
         <div className="cardh">

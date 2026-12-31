@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { accountBalance, liveAccounts } from '../logic/accounts';
 import { backupFileName, makeBackup } from '../logic/backup';
+import { heldCards } from '../logic/cards';
 import { buildDemo, keptPrefs } from '../logic/demo';
 import { TAX_TIPS } from '../logic/taxTips';
 import { emptyData, type Settings as S } from '../logic/types';
@@ -108,6 +109,20 @@ export function Settings() {
         <div className="srow">
           <span>Sounds</span>
           <Toggle on={s.sounds} onChange={(sounds) => set({ sounds })} label="Sounds" />
+        </div>
+      </section>
+
+      <section className="card">
+        <h3>Credit cards</h3>
+        <button type="button" className="srow" onClick={() => go('cards')}>
+          <span>{heldCards(data.accounts).length ? 'Your cards and perks' : 'Add your cards'}</span>
+          <span className="muted" aria-hidden="true">
+            ›
+          </span>
+        </button>
+        <div className="srow">
+          <span>Cards on Home</span>
+          <Toggle on={s.show_cards} onChange={(show_cards) => set({ show_cards })} label="Cards on Home" />
         </div>
       </section>
 

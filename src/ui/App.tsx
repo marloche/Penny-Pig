@@ -7,6 +7,8 @@ import { chime, clink, confetti } from './effects';
 import { Activity } from './Activity';
 import { Bills } from './Bills';
 import { Budgets } from './Budgets';
+import { AddCards } from './CardForms';
+import { Cards, CardScreen } from './Cards';
 import { Home } from './Home';
 import { HowScreen } from './How';
 import { Jars } from './Jars';
@@ -17,7 +19,7 @@ import { Tips } from './Tips';
 
 export type Tab = 'home' | 'activity' | 'budgets' | 'jars' | 'bills';
 /** Tabs, plus screens without one. */
-export type View = Tab | 'settings' | 'tips' | 'how';
+export type View = Tab | 'settings' | 'tips' | 'how' | 'cards' | 'card' | 'addcards';
 
 interface Toast {
   id: number;
@@ -33,7 +35,9 @@ export interface Ctx {
   say: (message: string) => void;
   open: (sheet: SheetState) => void;
   close: () => void;
-  go: (view: View) => void;
+  /** `id` says which record, for views that show one. */
+  go: (view: View, id?: string) => void;
+  viewId: string | undefined;
   /** The view shown before this one, for Back buttons. */
   from: View;
   /** Confetti (still when reduce motion is on) plus a sound if sounds are on. */
@@ -82,7 +86,7 @@ export function App() {
   const today = useToday();
   const systemDark = useMedia('(prefers-color-scheme: dark)');
   const systemReduce = useMedia('(prefers-reduced-motion: reduce)');
-  const [nav, setNav] = useState<{ view: View; from: View }>({ view: 'home', from: 'home' });
+  const [nav, setNav] = useState<{ view: View; from: View; id?: string }>({ view: 'home', from: 'home' });
   const view = nav.view;
   const [sheet, setSheet] = useState<SheetState>(null);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -124,14 +128,14 @@ export function App() {
     },
     [reduceMotion],
   );
-  const go = useCallback((v: View) => {
-    setNav((n) => ({ view: v, from: n.view }));
+  const go = useCallback((v: View, id?: string) => {
+    setNav((n) => ({ view: v, from: n.view, id }));
     window.scrollTo(0, 0);
   }, []);
 
   const ctx = useMemo<Ctx>(
-    () => ({ data, today, commit, say, open: setSheet, close: () => setSheet(null), go, from: nav.from, celebrate, reduceMotion }),
-    [data, today, commit, say, go, nav.from, celebrate, reduceMotion],
+    () => ({ data, today, commit, say, open: setSheet, close: () => setSheet(null), go, from: nav.from, viewId: nav.id, celebrate, reduceMotion }),
+    [data, today, commit, say, go, nav.from, nav.id, celebrate, reduceMotion],
   );
 
   // Ctrl/Cmd+K anywhere, or "n" when not typing, opens Quick add.
@@ -169,27 +173,36 @@ export function App() {
     );
   }
 
-  const Screen = { home: Home, activity: Activity, budgets: Budgets, jars: Jars, bills: Bills, settings: Settings, tips: Tips, how: HowScreen }[view];
+  const Screen = { home: Home, activity: Activity, budgets: Budgets, jars: Jars, bills: Bills, settings: Settings, tips: Tips, how: HowScreen, cards: Cards, card: CardScreen, addcards: AddCards }[view];
+  // Adding cards is a short flow of its own, without the tabs.
+  const full = view === 'addcards';
+  const tab = view === 'cards' || view === 'card' ? 'home' : view;
   return (
     <AppCtx.Provider value={ctx}>
-      <main className="main">
+      {full ? (
         <Screen />
-      </main>
+      ) : (
+        <main className="main">
+          <Screen />
+        </main>
+      )}
       {TABS.some(([t]) => t === view) && (
         <button type="button" className="fab" aria-label="Quick add (Ctrl+K)" onClick={() => setSheet({ kind: 'quick' })}>
           <Icon name="plus" size={30} />
         </button>
       )}
-      <nav className="tabs" aria-label="Sections">
-        {TABS.map(([t, icon, label]) => (
-          <button type="button" key={t} className="tab" aria-current={view === t ? 'page' : undefined} onClick={() => go(t)}>
-            <span className="ti">
-              <Icon name={icon} size={22} />
-            </span>
-            {label}
-          </button>
-        ))}
-      </nav>
+      {!full && (
+        <nav className="tabs" aria-label="Sections">
+          {TABS.map(([t, icon, label]) => (
+            <button type="button" key={t} className="tab" aria-current={tab === t ? 'page' : undefined} onClick={() => go(t)}>
+              <span className="ti">
+                <Icon name={icon} size={22} />
+              </span>
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
           <span className="t">{toast.text}</span>
