@@ -206,7 +206,12 @@ function Score({ cards }: { cards: Held[] }) {
   const sumOf = (y: number) => shownTallies(cards.map((c) => yearTally(c, txs, cats, y, today))).reduce(addTally, NO_TALLY);
   const t = sumOf(year);
   const last = sumOf(year - 1);
-  const since = cards.map(countsFrom).reduce<string | null>((m, d) => (d && d > `${year}-01-01` && (!m || d > m) ? d : m), null);
+  // Cards that started counting partway through this year, one line for all of them when they share a month.
+  const late = cards.flatMap((c) => {
+    const d = countsFrom(c);
+    return d && d > `${year}-01-01` ? [{ id: c.account.id, who: `${c.account.name} counts`, month: fmtMonth(d) }] : [];
+  });
+  const together = late.length === cards.length && late.every((l) => l.month === late[0].month);
   return (
     <section className="card" aria-label={`Your cards in ${year}`}>
       <div className="cardh">
@@ -233,7 +238,11 @@ function Score({ cards }: { cards: Held[] }) {
           <span className="label">fees</span>
         </div>
       </div>
-      {since && <p className="small muted center lastyear">Counting from {fmtMonth(since)}, when you added {cards.length === 1 ? 'it' : 'them'}.</p>}
+      {(together ? [{ ...late[0], who: 'Counting' }] : late).map((l) => (
+        <p className="small muted center lastyear" key={l.id}>
+          {l.who} from {l.month}. Earlier months are left out.
+        </p>
+      ))}
       {last.rewards + last.perks + last.fees !== 0 && (
         <p className="small muted center lastyear">
           {year - 1}: <span className="num">{signed(net(last))}</span>
