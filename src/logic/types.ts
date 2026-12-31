@@ -30,8 +30,8 @@ export interface Account {
 export type CardKind = 'csp' | 'rhg' | 'custom';
 export interface CardInfo {
   kind: CardKind;
-  /** Month it was opened, 'YYYY-MM'. Yearly perks and the fee turn over in this month. */
-  opened: string;
+  /** Month it was opened, 'YYYY-MM'. Yearly perks and the fee turn over in this month. null = not told yet, so no fee is counted. */
+  opened: string | null;
   /** First month Penny counts, 'YYYY-MM'. Fees from before it are left out, because that month's rewards were never logged. */
   since: string;
   /** Perks used or turned on, oldest first. */
@@ -154,6 +154,8 @@ export interface Settings {
   pick_card: boolean;
   /** "Set once" card chores ticked off, by id. */
   cards_once: string[];
+  /** The starting cards were added. They are only ever added once, so a removed card stays removed. */
+  cards_added: boolean;
 }
 
 export interface Tables {
@@ -189,7 +191,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tips_done: [],
   show_cards: true,
   pick_card: true,
-  cards_once: [],
+  cards_once: [], cards_added: false,
 };
 
 export const emptyData = (): Data => ({

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { liveAccounts } from '../logic/accounts';
 import { CARD_FACTS, type KnownCard } from '../logic/cardFacts';
-import { billMoves, firstMonth, heldCards, perkState } from '../logic/cards';
+import { billMoves, firstMonth, heldCards, perkState, type Held } from '../logic/cards';
 import { MONTHS, addMonths, fmtShort, isISODate } from '../logic/dates';
 import { makeAccount } from '../logic/defaults';
 import { formatMoney, parseMoney, sum, toInput } from '../logic/money';
@@ -27,12 +27,12 @@ const toOpened = (key: string): Opened => ({ year: key.slice(0, 4), month: key.s
 const openedKey = ({ month, year }: Opened, today: ISODate) => (month && year && `${year}-${month}` <= today.slice(0, 7) ? `${year}-${month}` : null);
 const OPENED_ERR = "Pick the month you opened it. It's in the card's app.";
 
-function OpenedPick({ value, onChange, name }: { value: Opened; onChange: (v: Opened) => void; name: string }) {
+function OpenedPick({ value, onChange, name, label = 'Opened' }: { value: Opened; onChange: (v: Opened) => void; name: string; label?: string }) {
   const { today } = useApp();
   const thisYear = Number(today.slice(0, 4));
   return (
     <div className="row opened">
-      <span className="grow small muted">Opened</span>
+      <span className="grow small muted">{label}</span>
       <select className="select day mon" aria-label={`Month you opened ${name}`} value={value.month} onChange={(e) => onChange({ ...value, month: e.target.value })}>
         <option value="">Month</option>
         {MONTHS.map((m, i) => (
@@ -48,6 +48,41 @@ function OpenedPick({ value, onChange, name }: { value: Opened; onChange: (v: Op
         ))}
       </select>
     </div>
+  );
+}
+
+/** Asks once for any card added without its month. The fee and the yearly perks can't be dated until then. */
+export function AskOpened({ cards }: { cards: Held[] }) {
+  const { today, commit } = useApp();
+  const missing = cards.filter((c) => !c.info.opened);
+  const [picks, setPicks] = useState<Record<string, Opened>>({});
+  const [err, setErr] = useState<string | null>(null);
+  if (!missing.length) return null;
+  const pick = (c: Held) => picks[c.account.id] ?? EMPTY;
+
+  const save = () => {
+    const touched = missing.filter((c) => pick(c).month || pick(c).year);
+    const accounts = touched.flatMap((c) => {
+      const opened = openedKey(pick(c), today);
+      return opened ? [{ ...c.account, card: { ...c.info, opened } }] : [];
+    });
+    if (!accounts.length || accounts.length < touched.length) return setErr("Pick a month and a year that isn't in the future.");
+    setErr(null);
+    commit({ put: { accounts } }, 'Saved');
+  };
+
+  return (
+    <section className="card stack">
+      <h3>When did you open {missing.length === 1 ? missing[0].account.name : 'them'}?</h3>
+      <p className="small muted">The fee and yearly perks run from that month, so I can't count them yet. It's in the card's app.</p>
+      {missing.map((c) => (
+        <OpenedPick key={c.account.id} label={c.account.name} name={c.facts.name} value={pick(c)} onChange={(o) => (setPicks({ ...picks, [c.account.id]: o }), setErr(null))} />
+      ))}
+      {err && <em className="err" role="alert">{err}</em>}
+      <button type="button" className="btn" onClick={save}>
+        Save
+      </button>
+    </section>
   );
 }
 
@@ -278,7 +313,7 @@ export function CardSheet({ id }: { id: string }) {
   const info = held?.info;
   const custom = info?.kind === 'custom';
   const [own, setOwn] = useState<Own>({ name: held?.account.name ?? '', rate: toInput(info?.rate_bp ?? 0), fee: info?.fee_cents ? toInput(info.fee_cents) : '' });
-  const [opened, setOpened] = useState<Opened>(info ? toOpened(info.opened) : EMPTY);
+  const [opened, setOpened] = useState<Opened>(info?.opened ? toOpened(info.opened) : EMPTY);
   const [bonus, setBonus] = useState(toDraft(info?.bonus));
   const [err, setErr] = useState<string | null>(null);
   if (!held || !info) return null;
@@ -290,7 +325,8 @@ export function CardSheet({ id }: { id: string }) {
     const extra = custom ? readOwn(own) : {};
     if (typeof extra === 'string') return setErr(extra);
     const month = openedKey(opened, today);
-    if (!month) return setErr(OPENED_ERR);
+    // Still unknown is fine if it was before: a new name shouldn't have to wait for it.
+    if (!month && (info.opened || opened.month || opened.year)) return setErr(OPENED_ERR);
     const b = readBonus(bonus, month);
     if (typeof b === 'string') return setErr(b);
     const { bonus: _old, ...rest } = info;

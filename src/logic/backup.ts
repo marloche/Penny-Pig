@@ -30,7 +30,7 @@ const isAmount = (v: unknown) => isCents(v) && v >= 0;
 /** Credit card details on an account. Only credit cards have them. */
 function isCard(v: unknown): boolean {
   const c = v as Rec | null;
-  if (!c || typeof c !== 'object' || !oneOf(c.kind, ['csp', 'rhg', 'custom']) || !isMonth(c.opened) || !isMonth(c.since) || !Array.isArray(c.uses)) return false;
+  if (!c || typeof c !== 'object' || !oneOf(c.kind, ['csp', 'rhg', 'custom']) || !(c.opened === null || isMonth(c.opened)) || !isMonth(c.since) || !Array.isArray(c.uses)) return false;
   if (!(c.uses as Rec[]).every((u) => u && isStr(u.perk) && isISODate(u.date) && isAmount(u.amount_cents))) return false;
   if (c.kind === 'custom' && !(isAmount(c.rate_bp) && isAmount(c.fee_cents))) return false;
   const b = c.bonus as Rec | undefined;
@@ -80,6 +80,7 @@ function cleanSettings(raw: unknown): Settings {
   if (typeof r.show_cards === 'boolean') s.show_cards = r.show_cards;
   if (typeof r.pick_card === 'boolean') s.pick_card = r.pick_card;
   s.cards_once = strings(r.cards_once);
+  if (typeof r.cards_added === 'boolean') s.cards_added = r.cards_added;
   return s;
 }
 

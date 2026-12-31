@@ -13,6 +13,7 @@ Inside this repo, the vault's folder and naming rules don't apply, but its safet
 - Install: `npm install`
 - Run: `npm run dev` (no service worker in dev); `npm run build && npm run preview` for the real thing
 - Test: `npm test` (Vitest; money math and parsers in `src/logic/` are pure and unit-tested). Offline only works with the service worker, which the Claude browser pane blocks, so test it on the iPhone.
+- Check card rules: `npm run check-cards` every three months. It compares `src/logic/cardFacts.ts` with the card issuers' pages. Fix what changed, then set `CARDS_CHECKED_ON`.
 - Lint / format: none yet; `tsc --noEmit` runs as part of `npm run build`
 - Release / deploy: push to `main` triggers a GitHub Pages workflow
 

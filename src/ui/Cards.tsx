@@ -8,6 +8,7 @@ import { addMonths, diffDays, fmtMonth, fmtShort, monthKey } from '../logic/date
 import { formatMoney } from '../logic/money';
 import type { Cents, ColorName, ISODate, PerkUse } from '../logic/types';
 import { useApp } from './App';
+import { AskOpened } from './CardForms';
 import { Bar, COLOR_VAR, CatIcon, Icon, Money, Penny, Toggle } from './bits';
 
 /* ---------- shared ---------- */
@@ -48,7 +49,8 @@ export function perkLine({ perk, state }: PerkItem, today: ISODate, detail = fal
   if (status === 'on') return perk.lasts_to ? `${perk.line}, turned on` : `Free until ${longDate(next!)}`;
   if (status === 'used') {
     if (perk.every === 'month') return `${count} of 12 used · back ${fmtShort(next!)}`;
-    return perk.every === 'year' ? `${perk.line} · back in ${fmtMonth(next!)}` : `Back in ${fmtMonth(next!)} ${next!.slice(0, 4)}`;
+    if (!next) return `${perk.line} · back once a year`;
+    return perk.every === 'year' ? `${perk.line} · back in ${fmtMonth(next)}` : `Back in ${fmtMonth(next)} ${next.slice(0, 4)}`;
   }
   if (perk.kind === 'switch') {
     if (!soon) return `${perk.line} · not turned on yet`;
@@ -59,7 +61,7 @@ export function perkLine({ perk, state }: PerkItem, today: ISODate, detail = fal
     if (detail) return `${count} of 12 used · ${perk.line}`;
     return `${soon ? `Gone ${fmtShort(next!)}` : `Until ${fmtShort(by!)}`} · back every month`;
   }
-  if (perk.every === 'year') return `${left < perk.value_cents ? `${whole(left)} left` : perk.line} · ${soon ? `gone ${fmtShort(next!)}` : `resets in ${fmtMonth(next!)}`}`;
+  if (perk.every === 'year') return `${left < perk.value_cents ? `${whole(left)} left` : perk.line} · ${!next ? 'once a year' : soon ? `gone ${fmtShort(next)}` : `resets in ${fmtMonth(next)}`}`;
   return detail ? perk.line : `${perk.line} · no rush`;
 }
 
@@ -161,6 +163,7 @@ export function CardsOnHome() {
   }
   const soon = perksLeft(cards, today).filter((i) => i.state.soon).slice(0, 3);
   const asking = cards.filter((c) => feeQuestion(c, today));
+  const undated = cards.filter((c) => !c.info.opened);
   const year = Number(today.slice(0, 4));
   const total = net(shownTallies(cards.map((c) => yearTally(c, txs, cats, year, today))).reduce(addTally, NO_TALLY));
   return (
@@ -189,7 +192,19 @@ export function CardsOnHome() {
           </button>
         </div>
       ))}
-      {soon.length === 0 && asking.length === 0 && (
+      {undated.length > 0 && (
+        <div className="trow">
+          <Plastic color={undated[0].facts.color} />
+          <span className="grow">
+            <span className="tname">When did you open {undated.length === 1 ? undated[0].account.name : 'your cards'}?</span>
+            <span className="tsub">Sets the fee and perk dates</span>
+          </span>
+          <button type="button" className="btn sm plain" onClick={() => go('cards')}>
+            Tell me
+          </button>
+        </div>
+      )}
+      {soon.length === 0 && asking.length === 0 && undated.length === 0 && (
         <p className="small muted">
           <b className="num" style={{ color: 'var(--ink)' }}>{signed(total)}</b> after fees this year. No perk runs out soon.
         </p>
@@ -313,7 +328,8 @@ function feeLine(card: Held, today: ISODate) {
   const { facts, info } = card;
   if (!facts.fee_cents) return 'No yearly fee';
   if (facts.fee_for) return `${whole(facts.fee_cents)} a year for ${facts.fee_for}`;
-  return info.kind === 'custom' ? `${whole(facts.fee_cents)} a year` : `${whole(facts.fee_cents)} fee in ${fmtMonth(cardYear(card, today).next)}`;
+  const year = cardYear(card, today);
+  return info.kind === 'custom' || !year ? `${whole(facts.fee_cents)} a year` : `${whole(facts.fee_cents)} fee in ${fmtMonth(year.next)}`;
 }
 
 function CardList({ cards }: { cards: Held[] }) {
@@ -475,6 +491,7 @@ export function Cards() {
         }
       />
       <Score cards={cards} />
+      <AskOpened cards={cards} />
       {cards.map((c) => (
         <Bonus key={c.account.id} card={c} />
       ))}
@@ -515,7 +532,8 @@ export function CardScreen() {
   const back = () => go('cards');
   if (!card) return <Header title="Cards" label="Back to Cards" back={back} />;
   const { facts, info, account } = card;
-  const { from, next } = cardYear(card, today);
+  const year = cardYear(card, today);
+  const from = year?.from ?? `${info.since}-01`;
   const t = tally(card, txs, cats, from, today);
   const byPerks = facts.perks.some((p) => p.value_cents > 0);
   const worth = (byPerks ? t.perks : t.rewards) - facts.fee_cents;
@@ -557,6 +575,7 @@ export function CardScreen() {
           </div>
         </div>
       </section>
+      <AskOpened cards={[card]} />
       <Bonus card={card} />
       {perks.length > 0 && (
         <section className="card">
@@ -580,13 +599,13 @@ export function CardScreen() {
       {asking ? (
         <FeeAsk card={card} detail />
       ) : (
-        facts.fee_cents > 0 && (
+        facts.fee_cents > 0 && year && (
           <section className="card">
             <h3>
-              Before the {facts.fee_for ? `${facts.fee_for} ` : ''}fee in {fmtMonth(next)}
+              Before the {facts.fee_for ? `${facts.fee_for} ` : ''}fee in {fmtMonth(year.next)}
             </h3>
             <p className="small muted">
-              {info.kept === monthKey(next) ? `You're keeping it for another year.` : `From ${fmtShort(addMonths(next, -1))} I'll add up the year and ask if it's still worth keeping.`}
+              {info.kept === monthKey(year.next) ? `You're keeping it for another year.` : `From ${fmtShort(addMonths(year.next, -1))} I'll add up the year and ask if it's still worth keeping.`}
             </p>
           </section>
         )

@@ -2,10 +2,11 @@
 // A card is an account with `card` filled in, so purchases logged on that account are what it earned on.
 // Points count as 1 cent each, so the totals never promise more than the cash value.
 import { addDays, addMonths, diffDays, endOfMonth, monthKey, startOfMonth } from './dates';
-import { CARD_FACTS, type Buy, type CardFacts, type Perk } from './cardFacts';
+import { CARD_FACTS, type Buy, type CardFacts, type KnownCard, type Perk } from './cardFacts';
 import { liveAccounts } from './accounts';
 import { liveBills } from './bills';
-import type { Account, Bill, CardInfo, Category, Cents, IconName, ISODate, Tx } from './types';
+import { makeAccount, type NewId } from './defaults';
+import { SOLO, type Account, type Bill, type CardInfo, type Category, type Cents, type IconName, type ISODate, type Tx } from './types';
 
 export interface Held {
   account: Account;
@@ -102,19 +103,36 @@ export const topCard = (cards: Held[], buy: Buy, date: ISODate): Held | null => 
 export type CatMap = Map<string, Category>;
 export const catMap = (categories: Category[]): CatMap => new Map(categories.map((c) => [c.id, c]));
 
-const openedOn = (card: Held): ISODate => `${card.info.opened}-01`;
+const openedOn = (card: Held): ISODate | null => (card.info.opened ? `${card.info.opened}-01` : null);
 
 /** The first day that counts, or null when Penny has had the card since it was opened. */
-export const countsFrom = (card: Held): ISODate | null => (card.info.since > card.info.opened ? `${card.info.since}-01` : null);
+export const countsFrom = (card: Held): ISODate | null => (!card.info.opened || card.info.since > card.info.opened ? `${card.info.since}-01` : null);
 
 /** Month to start counting a card that's being added: this one, or the first with something logged on its account. */
 export function firstMonth(txs: Tx[], account_id: string, today: ISODate): string {
   return txs.reduce((m, t) => (t.account_id === account_id && monthKey(t.date) < m ? monthKey(t.date) : m), monthKey(today));
 }
 
+/**
+ * The cards this app starts with: one person uses it, and these are the two it knows. Skips any already here, and uses
+ * a credit account that already has the card's name instead of making a second one.
+ */
+export function startingCards(accounts: Account[], txs: Tx[], today: ISODate, newId: NewId): Account[] {
+  let order = accounts.reduce((m, a) => Math.max(m, a.order + 1), 0);
+  return (Object.keys(CARD_FACTS) as KnownCard[])
+    .filter((kind) => !accounts.some((a) => a.card?.kind === kind))
+    .map((kind) => {
+      const { short } = CARD_FACTS[kind];
+      const old = liveAccounts(accounts).find((a) => a.kind === 'credit' && !a.card && a.name.toLowerCase().includes(short.toLowerCase()));
+      const account = old ?? makeAccount(SOLO, newId(), short, 'credit', 0, order++);
+      return { ...account, card: { kind, opened: null, since: firstMonth(txs, account.id, today), uses: [] } };
+    });
+}
+
 /** Purchases, bill payments and refunds on the card between two days, never from before it was opened. */
 function purchases(card: Held, txs: Tx[], cats: CatMap, from: ISODate, to: ISODate) {
-  const start = from > openedOn(card) ? from : openedOn(card);
+  const opened = openedOn(card);
+  const start = opened && opened > from ? opened : from;
   return txs
     .filter((t) => t.account_id === card.account.id && (t.kind === 'spend' || t.kind === 'bill') && t.date >= start && t.date <= to)
     .map((t) => ({ date: t.date, cents: -t.amount_cents, buy: buyKind(t.merchant, cats.get(t.category_id ?? '') ?? null, t.kind) }));
@@ -133,7 +151,7 @@ export interface BonusState {
 export function bonusState(card: Held, txs: Tx[], cats: CatMap, today: ISODate): BonusState | null {
   const b = card.info.bonus;
   if (!b) return null;
-  const rows = purchases(card, txs, cats, openedOn(card), b.by < today ? b.by : today)
+  const rows = purchases(card, txs, cats, openedOn(card) ?? `${card.info.since}-01`, b.by < today ? b.by : today)
     .filter((p) => p.buy !== 'none')
     .sort((x, y) => x.date.localeCompare(y.date));
   let spent = 0;
@@ -194,7 +212,7 @@ export function tally(card: Held, txs: Tx[], cats: CatMap, start: ISODate, to: I
   const bonus = bonusState(card, txs, cats, to);
   const won = bonus?.met && within(bonus.met, from, to) ? card.info.bonus!.worth_cents : 0;
   let fees = 0;
-  for (let d = openedOn(card); d <= to; d = addMonths(d, 12)) if (d >= from) fees += card.facts.fee_cents;
+  for (let d = openedOn(card); d && d <= to; d = addMonths(d, 12)) if (d >= from) fees += card.facts.fee_cents;
   return { rewards: Math.trunc(points / 10_000) + won, perks: uses.reduce((a, u) => a + u.amount_cents, 0), fees };
 }
 
@@ -215,9 +233,10 @@ export function shownTallies(tallies: Tally[]): Tally[] {
 }
 
 /* ---------- the card's own year ---------- */
-/** The 12 months the yearly perks and fee run on. Only the opening month is known, so it turns over on the 1st. */
-export function cardYear(card: Held, today: ISODate): { from: ISODate; next: ISODate } {
+/** The 12 months the yearly perks and fee run on. Only the opening month is known, so it turns over on the 1st. null until it is. */
+export function cardYear(card: Held, today: ISODate): { from: ISODate; next: ISODate } | null {
   let from = openedOn(card);
+  if (!from) return null;
   while (addMonths(from, 12) <= today) from = addMonths(from, 12);
   return { from, next: addMonths(from, 12) };
 }
@@ -225,7 +244,9 @@ export function cardYear(card: Held, today: ISODate): { from: ISODate; next: ISO
 /** From a month before the yearly fee until it lands: is the card still worth it? Gone once you say you're keeping it. */
 export function feeQuestion(card: Held, today: ISODate): { month: ISODate; from: ISODate } | null {
   if (!card.facts.fee_cents) return null;
-  const { from, next } = cardYear(card, today);
+  const year = cardYear(card, today);
+  if (!year) return null;
+  const { from, next } = year;
   return today >= addMonths(next, -1) && card.info.kept !== monthKey(next) ? { month: next, from } : null;
 }
 
@@ -274,9 +295,12 @@ export function perkState(card: Held, perk: Perk, today: ISODate): PerkState {
     next = addDays(end, 1);
   } else if (perk.every === 'year') {
     const y = cardYear(card, today);
-    from = y.from;
-    next = y.next;
-    end = addDays(y.next, -1);
+    // Without the opening month there is no reset date, so anything used so far counts as this year's.
+    if (y) {
+      from = y.from;
+      next = y.next;
+      end = addDays(y.next, -1);
+    }
   } else if (perk.every === '4years' && last && addMonths(last.date, 48) > today) {
     return { ...base, status: 'used', next: addMonths(last.date, 48), left: 0 };
   }
@@ -284,7 +308,7 @@ export function perkState(card: Held, perk: Perk, today: ISODate): PerkState {
     const got = uses.filter((u) => u.date >= from).reduce((a, u) => a + u.amount_cents, 0);
     const left = Math.max(0, perk.value_cents - got);
     if (left === 0) return { ...base, status: 'used', by: end, next, left };
-    return { ...base, by: end, next, left, soon: diffDays(today, end!) < perk.soon };
+    return { ...base, by: end, next, left, soon: end !== null && diffDays(today, end) < perk.soon };
   }
   return { ...base, soon: end !== null && diffDays(today, end) < perk.soon };
 }
@@ -348,7 +372,8 @@ export interface GuideGroup {
   rows: GuideRow[];
 }
 
-export const foreignFee = (card: Held): number => (card.facts.foreign.from && card.info.opened < card.facts.foreign.from ? 0 : card.facts.foreign.bp);
+/** Counts the fee when the opening month isn't known: expecting one that never comes is the cheaper mistake. */
+export const foreignFee = (card: Held): number => (card.facts.foreign.from && card.info.opened && card.info.opened < card.facts.foreign.from ? 0 : card.facts.foreign.bp);
 
 /** Grouped by the card to use. A card that pays the same on everything gets one "Everything else" line. */
 export function cardGuide(cards: Held[], today: ISODate): GuideGroup[] {
@@ -383,7 +408,7 @@ export function cardGuide(cards: Held[], today: ISODate): GuideGroup[] {
     const fee = foreignFee(card);
     add(card, {
       icon: 'globe', label: 'Anything abroad', rate: fee ? `${fee / 100}% fee` : 'no fee',
-      note: costly.length ? `${costly.map((c) => c.facts.short).join(' and ')} adds ${foreignFee(costly[0]) / 100}%` : undefined,
+      note: costly.length ? `${costly.map((c) => c.facts.short).join(' and ')} ${costly.some((c) => c.facts.foreign.from && !c.info.opened) ? 'may add' : 'adds'} ${foreignFee(costly[0]) / 100}%` : undefined,
     });
   }
   const alone = groups.size === 0 || (groups.size === 1 && groups.has(rest.account.id) && groups.get(rest.account.id)!.rows.every((r) => r.icon === 'globe'));

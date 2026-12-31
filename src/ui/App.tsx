@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { startingCards } from '../logic/cards';
 import { todayISO } from '../logic/dates';
 import type { Data, ISODate } from '../logic/types';
-import { askToKeepStorage, store, useData, type Change } from '../storage/store';
+import { askToKeepStorage, newId, store, useData, type Change } from '../storage/store';
 import { Icon } from './bits';
 import { chime, clink, confetti } from './effects';
 import { Activity } from './Activity';
@@ -137,6 +138,17 @@ export function App() {
     () => ({ data, today, commit, say, open: setSheet, close: () => setSheet(null), go, from: nav.from, viewId: nav.id, celebrate, reduceMotion }),
     [data, today, commit, say, go, nav.from, nav.id, celebrate, reduceMotion],
   );
+
+  // Adds the starting cards the first time there is a budget to add them to. The setting is saved apart from the
+  // accounts, so Undo takes the cards away without this adding them again.
+  const addCards = !inSetup && !data.settings.demo && !data.settings.cards_added;
+  useEffect(() => {
+    const { accounts, transactions, settings } = store.data;
+    if (!addCards || settings.cards_added) return;
+    store.apply({ settings: { cards_added: true } });
+    const added = startingCards(accounts, transactions, todayISO(), newId);
+    if (added.length) commit({ put: { accounts: added } }, `${added.map((a) => a.name).join(' and ')} added`);
+  }, [addCards, commit]);
 
   // Ctrl/Cmd+K anywhere, or "n" when not typing, opens Quick add.
   useEffect(() => {

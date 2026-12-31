@@ -3,9 +3,9 @@ import { makeBackup, parseBackup } from './backup';
 import { CARD_FACTS, CARDS_CHECKED_ON } from './cardFacts';
 import {
   addTally, bestCard, billMoves, bonusState, buyKind, cardGuide, cardYear, catMap, countsFrom, earns, feeQuestion, firstMonth, foreignFee, heldCards, net, perkState, perksLeft, perksOf,
-  rateOn, rateText, shownTallies, tally, topCard, yearTally, type Held,
+  rateOn, rateText, shownTallies, tally, topCard, yearTally, type Held, startingCards,
 } from './cards';
-import { makeCategories } from './defaults';
+import { makeAccount, makeCategories } from './defaults';
 import { buildDemo } from './demo';
 import { SOLO, type Account, type Bill, type CardInfo, type PerkUse, type StarterKey, type Tx } from './types';
 
@@ -228,6 +228,62 @@ describe('card year and fee', () => {
     expect(feeQuestion(kept, '2027-02-01')).toBeNull();
     expect(feeQuestion(kept, '2028-02-01')).not.toBeNull();
     expect(feeQuestion(hold(account('free', { kind: 'custom', rate_bp: 200, fee_cents: 0 }))[0], '2027-02-01')).toBeNull();
+  });
+});
+
+describe('starting cards', () => {
+  const plain = (aid: string, name: string, kind: Account['kind']) => makeAccount(SOLO, aid, name, kind, 0, 0);
+  it('adds both, with no opening month and counting from now', () => {
+    const added = startingCards([plain('chk', 'Checking', 'checking')], [], TODAY, id);
+    expect(added.map((a) => [a.name, a.kind, a.order, a.card])).toEqual([
+      ['Sapphire', 'credit', 1, { kind: 'csp', opened: null, since: '2026-12', uses: [] }],
+      ['Robinhood', 'credit', 2, { kind: 'rhg', opened: null, since: '2026-12', uses: [] }],
+    ]);
+  });
+  it('skips a card that is already there', () => {
+    expect(startingCards([CSP], [], TODAY, id).map((a) => a.card!.kind)).toEqual(['rhg']);
+    expect(startingCards([CSP, RHG], [], TODAY, id)).toEqual([]);
+  });
+  it('uses a credit account with the same name, and counts from its first purchase', () => {
+    const txs = [buy('old', '2026-10-04', 'Chipotle', 1_000, 'dine')];
+    const [first] = startingCards([plain('old', 'Chase Sapphire', 'credit'), plain('rh', 'Robinhood', 'savings')], txs, TODAY, id);
+    expect([first.id, first.name, first.card!.since]).toEqual(['old', 'Chase Sapphire', '2026-10']);
+    expect(startingCards([plain('rh', 'Robinhood', 'savings')], [], TODAY, id)[1].id).not.toBe('rh');
+  });
+});
+
+describe('a card with no opening month yet', () => {
+  const uses = [use('hotel', '2026-12-10', 4_000)];
+  const [c, r] = hold(account('csp', { kind: 'csp', opened: null, since: '2026-12', uses }), account('rhg', { kind: 'rhg', opened: null, since: '2026-12' }, 1));
+  it('counts rewards and perks but no fee, and never asks about the fee', () => {
+    const txs = [buy('csp', '2026-11-05', 'Chipotle', 9_000, 'dine'), buy('csp', '2026-12-05', 'Chipotle', 10_000, 'dine')];
+    expect(yearTally(c, txs, cats, 2026, TODAY)).toEqual({ rewards: 300, perks: 4_000, fees: 0 });
+    expect(cardYear(c, TODAY)).toBeNull();
+    expect(feeQuestion(c, TODAY)).toBeNull();
+  });
+  it('keeps yearly perks usable without a reset date, and monthly ones as normal', () => {
+    expect(perkState(c, perk(c, 'hotel'), TODAY)).toMatchObject({ status: 'open', by: null, next: null, left: 6_000, soon: false });
+    expect(perkState(c, perk(c, 'appletv'), TODAY)).toMatchObject({ status: 'open', soon: true });
+    expect(perksLeft([c, r], TODAY).map((i) => i.perk.id)).toContain('hotel');
+  });
+  it('still picks a card, and only says Robinhood may charge abroad', () => {
+    expect(bestCard([c, r], 'dining', [], cats, TODAY)!.card).toBe(c);
+    expect(bestCard([c, r], 'other', [], cats, TODAY)!.card).toBe(r);
+    const abroad = cardGuide([c, r], TODAY).flatMap((g) => g.rows).find((x) => x.icon === 'globe')!;
+    expect([abroad.rate, abroad.note]).toEqual(['no fee', 'Robinhood may add 3%']);
+  });
+  it('gets its fee back once the month is known', () => {
+    const [known] = hold({ ...c.account, card: { ...c.info, opened: '2025-03' } });
+    expect(feeQuestion(known, '2027-02-10')?.month).toBe('2027-03-01');
+    expect(yearTally(known, [], cats, 2027, '2027-03-02').fees).toBe(9_500);
+  });
+  it('survives a backup', () => {
+    const data = { ...buildDemo(TODAY, id, 0) };
+    data.accounts = [c.account];
+    data.settings = { ...data.settings, cards_added: true };
+    const back = parseBackup(JSON.stringify(makeBackup(data, new Date(0))));
+    expect(back.ok && back.data.accounts).toEqual([c.account]);
+    expect(back.ok && back.data.settings.cards_added).toBe(true);
   });
 });
 
